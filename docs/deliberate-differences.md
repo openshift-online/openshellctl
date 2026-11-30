@@ -85,3 +85,37 @@ invocation, which is another reason to surface it.
 in `internal/cli/root.go`; called from `PersistentPreRunE` in `NewRootCommand`
 before `applyGatewayInsecureTransport()`. `TestNoPersistentPreRunEOverrideWithoutChaining`
 guards against future subcommands silently dropping the hook.
+
+## Excluded upstream commands
+
+### `term` (TUI) — Decision D2
+
+**Difference**: The upstream `openshell term` command (interactive TUI) is not
+implemented in openshellctl and will not be. This is the only whole-command
+exclusion; all other upstream commands are targeted for parity.
+
+**Rationale**: openshellctl targets headless CI/CD and automation use cases
+where a TUI provides no value. The `term` command requires a full terminal
+multiplexer runtime (crossterm, ratatui) that conflicts with the
+lightweight-binary goal and cannot be meaningfully tested in a hermetic
+environment. Upstream terminal attachment (create --attach, connect) is fully
+supported through the existing raw-mode SSH path.
+
+**Decision**: D2, settled 2026-11-30 as part of epic MCS-1618 plan 0028.
+
+## Parity decisions record (D1–D8)
+
+The following decisions govern openshellctl's parity strategy with the upstream
+Rust CLI. Settled 2026-11-30 as part of epic MCS-1618 (plan 0028).
+
+| ID | Decision | Consequence |
+|----|----------|-------------|
+| D1 | Parity target = latest stable upstream tag (v0.1.10 at time of decision) | All command/flag comparisons reference this tag; pre-release features are excluded until they ship stable |
+| D2 | `term` (TUI) excluded — only whole-command exclusion | Recorded above; no other commands excluded |
+| D3 | `doctor` becomes a command group; `doctor check` gets upstream semantics | `openshellctl doctor` gains subcommands instead of being a single leaf |
+| D4 | Full SSH parity: native Go ssh-proxy, `--editor`, background forwards | No shell-out to ssh; pure-Go implementation of all SSH-related features |
+| D5 | `gateway add` supports all four modes: plaintext, edge, mTLS, OIDC | Current OIDC-only restriction is lifted per spike MCS-1621 |
+| D6 | Pagination uses upstream default (single page); `--all-pages` for full listing | openshellctl's current ListAll behaviour becomes opt-in via `--all-pages` |
+| D7 | Match upstream comma-splitting: `StringArray` for `Vec<String>` flags | `--env`, `--label`, `--provider`, `--upload`, `--source` switch from `StringSlice` to `StringArray` |
+| D8 | Keep openshellctl-only flags and make dead ones work | Existing extension flags (`--replace`, `--file`, `--param`, etc.) are retained; dead flags are either wired or removed |
+| D9 | `ssh-proxy` excluded — hidden internal command | openshellctl references `ssh-proxy` mode in ProxyCommand output but does not expose it as a user-facing cobra subcommand; the SSH proxy is handled internally |
