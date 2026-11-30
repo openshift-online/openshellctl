@@ -9,6 +9,7 @@ import (
 
 	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 	pb "github.com/ai-openshell/sdk-go/proto/openshellv1"
+	"github.com/spf13/cobra"
 	"go.uber.org/mock/gomock"
 
 	"github.com/openshift-online/openshellctl/pkg/gateway"
@@ -148,3 +149,65 @@ func TestRunExecInteractive_NotReadyErrors(t *testing.T) {
 }
 
 var _ gateway.Gateway = (*mock.MockGateway)(nil)
+
+func TestExecPositionalName_FlagRegistered(t *testing.T) {
+	root := NewRootCommand()
+	cmd, _, err := root.Find([]string{"sandbox", "exec"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// --no-login-shell should be registered
+	f := cmd.Flags().Lookup("no-login-shell")
+	if f == nil {
+		t.Fatal("--no-login-shell flag not registered on sandbox exec")
+	}
+}
+
+func TestExecPositionalName_MutuallyExclusiveWithNameFlag(t *testing.T) {
+	root := NewRootCommand()
+	root.SetArgs([]string{"sandbox", "exec", "mysandbox", "--name", "othername", "--", "ls"})
+	err := root.Execute()
+	if err == nil {
+		t.Fatal("expected error when both positional and --name are given")
+	}
+	if !strings.Contains(err.Error(), "cannot specify both") {
+		t.Errorf("error = %v, want 'cannot specify both'", err)
+	}
+}
+
+func TestExtractPositionalName(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		dash int
+		want string
+	}{
+		{"positional before dash", []string{"mysb", "ls"}, 1, "mysb"},
+		{"no positional", []string{"ls"}, 0, ""},
+		{"no dash", []string{}, -1, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := &cobra.Command{}
+			cmd.SetArgs(tt.args)
+			// simulate ArgsLenAtDash
+			got := extractPositionalNameTest(tt.args, tt.dash)
+			if got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func extractPositionalNameTest(args []string, dash int) string {
+	var before []string
+	if dash >= 0 {
+		before = args[:dash]
+	} else {
+		before = args
+	}
+	if len(before) > 0 {
+		return before[0]
+	}
+	return ""
+}

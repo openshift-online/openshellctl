@@ -69,6 +69,10 @@ func newSandboxCreateCommand() *cobra.Command {
 				return &UsageError{Err: fmt.Errorf("--editor is not supported by openshellctl")}
 			}
 
+			if err := validateCreateConflicts(cmd, args, uploads, noKeep, noGitIgnore, forward); err != nil {
+				return err
+			}
+
 			flags, err := buildCreateFlags(cmd, createFlagInput{
 				name: name, from: from, cpu: cpu, memory: memory,
 				providers: providers, labels: labels, env: envs,
@@ -255,18 +259,18 @@ func newSandboxCreateCommand() *cobra.Command {
 	f.StringVarP(&file, "file", "f", "", "manifest file (- for stdin)")
 	f.StringVar(&cpu, "cpu", "", "CPU request")
 	f.StringVar(&memory, "memory", "", "memory request")
-	f.StringSliceVar(&providers, "provider", nil, "provider to attach (repeatable)")
-	f.StringSliceVar(&labels, "label", nil, "label key=value (repeatable)")
-	f.StringSliceVar(&envs, "env", nil, "env KEY=VALUE (repeatable)")
+	f.StringArrayVar(&providers, "provider", nil, "provider to attach (repeatable)")
+	f.StringArrayVar(&labels, "label", nil, "label key=value (repeatable)")
+	f.StringArrayVar(&envs, "env", nil, "env KEY=VALUE (repeatable)")
 	f.StringVar(&approvalMode, "approval-mode", "manual", "proposal approval mode: manual|auto")
-	f.StringVarP(&format, "output", "o", "", "output format: table|json|yaml")
+	f.StringVarP(&format, "output", "o", "table", "output format: table|json|yaml")
 	f.StringVar(&editor, "editor", "", "(unsupported)")
 	f.BoolVar(&noKeep, "no-keep", false, "delete the sandbox after the session")
 	f.BoolVar(&keep, "keep", true, "keep the sandbox after the session")
 	_ = f.MarkHidden("keep")
 	_ = f.MarkDeprecated("keep", "sandboxes are kept by default; use --no-keep to delete")
 	f.BoolVar(&noCredWarn, "no-credential-warnings", false, "suppress credential warnings")
-	f.StringSliceVar(&uploads, "upload", nil, "upload local[:dest] (repeatable)")
+	f.StringArrayVar(&uploads, "upload", nil, "upload local[:dest] (repeatable)")
 	f.BoolVar(&noGitIgnore, "no-git-ignore", false, "disable .gitignore filtering for uploads")
 	f.StringVar(&forward, "forward", "", "forward [bind_address:]port to sandbox")
 	f.BoolVar(&detach, "detach", false, "detach after create (do not attach)")
@@ -289,6 +293,39 @@ func newSandboxCreateCommand() *cobra.Command {
 	f.BoolVar(&printParameters, "parameters", false, "print the -f manifest's ${KEY} parameter names, one per line, and exit without creating anything")
 	f.BoolVar(&ignoreUnknown, "ignore-unknown-parameters", false, "do not error when --param/--param-file supplies a key the manifest does not reference")
 	return c
+}
+
+// validateCreateConflicts enforces the upstream conflict/requires graph for
+// sandbox create flags. Errors are UsageErrors (exit 2).
+func validateCreateConflicts(cmd *cobra.Command, args []string, uploads []string, noKeep, noGitIgnore bool, forward string) error {
+	hasCommand := cmd.ArgsLenAtDash() >= 0 && len(args) > cmd.ArgsLenAtDash()
+
+	// --upload conflicts with trailing command
+	if cmd.Flags().Changed("upload") && hasCommand {
+		return &UsageError{Err: fmt.Errorf("--upload and trailing COMMAND (after --) are mutually exclusive")}
+	}
+
+	// --no-git-ignore requires --upload
+	if cmd.Flags().Changed("no-git-ignore") && !cmd.Flags().Changed("upload") {
+		return &UsageError{Err: fmt.Errorf("--no-git-ignore requires --upload")}
+	}
+
+	// --no-keep conflicts with --forward
+	if noKeep && cmd.Flags().Changed("forward") {
+		return &UsageError{Err: fmt.Errorf("--no-keep and --forward are mutually exclusive")}
+	}
+
+	// -o conflicts with --no-keep and --forward
+	if cmd.Flags().Changed("output") {
+		if noKeep {
+			return &UsageError{Err: fmt.Errorf("--output and --no-keep are mutually exclusive")}
+		}
+		if cmd.Flags().Changed("forward") {
+			return &UsageError{Err: fmt.Errorf("--output and --forward are mutually exclusive")}
+		}
+	}
+
+	return nil
 }
 
 type createFlagInput struct {

@@ -41,6 +41,7 @@ type persistentFlags struct {
 	configFile      string
 	noColor         bool
 	noUpdateCheck   bool
+	color           string
 
 	// auth
 	token            string
@@ -73,6 +74,7 @@ type noticeChKey struct{}
 // execution) can construct a fresh tree without global state.
 func NewRootCommand() *cobra.Command {
 	pf := &persistentFlags{}
+	var showVersion bool
 
 	root := &cobra.Command{
 		Use:           "openshellctl",
@@ -82,6 +84,8 @@ func NewRootCommand() *cobra.Command {
 		// DisableFlagsInUseLine keeps the usage line clean (spec §5.9).
 		DisableFlagsInUseLine: true,
 	}
+
+	root.PersistentFlags().BoolVarP(&showVersion, "version", "V", false, "print version and exit")
 
 	// Flag parse errors map to exit code 2 (usage).
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
@@ -93,6 +97,24 @@ func NewRootCommand() *cobra.Command {
 
 	// Runs once, after flags are parsed but before any subcommand's RunE.
 	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		if showVersion {
+			info := version.Get()
+			cmd.Printf("openshellctl %s\n", info.Version)
+			os.Exit(0)
+		}
+
+		// Resolve --color into the noColor boolean for downstream use.
+		if cmd.Flags().Changed("color") {
+			switch pf.color {
+			case "never":
+				pf.noColor = true
+			case "always":
+				pf.noColor = false
+			case "auto":
+				// default
+			}
+		}
+
 		if w := insecureWarning(viper.GetBool("gateway-insecure")); w != "" {
 			cmd.PrintErrln(w)
 		}
@@ -113,6 +135,7 @@ func NewRootCommand() *cobra.Command {
 		newDoctorCommand(),
 		newProviderCommand(),
 		newUpdateCommand(),
+		newSSHProxyCommand(),
 	)
 
 	return root
@@ -243,6 +266,7 @@ func registerPersistentFlags(root *cobra.Command, pf *persistentFlags) {
 	f.CountVarP(&pf.verbosity, "verbose", "v", "increase verbosity")
 	f.StringVar(&pf.configFile, "config", "", "config file (default $XDG_CONFIG_HOME/openshellctl/config.yaml)")
 	f.BoolVar(&pf.noColor, "no-color", false, "disable colored output")
+	f.StringVar(&pf.color, "color", "auto", "color output: auto, always, never (env OPENSHELL_COLOR)")
 	f.BoolVar(&pf.noUpdateCheck, "no-update-check", false, "skip the background update availability check (env OPENSHELL_NO_UPDATE_CHECK)")
 
 	f.StringVar(&pf.token, "token", "", "bearer token (env OPENSHELL_TOKEN)")

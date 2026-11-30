@@ -24,9 +24,10 @@ func profileWorkspace(globalProfile bool, workspace string) string {
 func newProviderCreateCommand() *cobra.Command {
 	var (
 		name, providerType                              string
-		credentials, configPairs, expiresAt             []string
+		credentials, configPairs, expiresAt, labels     []string
 		fromExisting, fromGcloudADC, runtimeCredentials bool
 		globalProfile                                   bool
+		fromOIDCToken                                   string
 	)
 	c := &cobra.Command{
 		Use:   "create",
@@ -75,6 +76,8 @@ func newProviderCreateCommand() *cobra.Command {
 	f.StringArrayVar(&configPairs, "config", nil, "provider config key/value pair")
 	f.BoolVar(&globalProfile, "global-profile", false, "use a platform-scoped (global) provider profile")
 	f.StringArrayVar(&expiresAt, "credential-expires-at", nil, "credential expiry (KEY=TIMESTAMP); epoch ms or RFC3339, 0 clears")
+	f.StringArrayVar(&labels, "label", nil, "label key=value (repeatable)")
+	f.StringVar(&fromOIDCToken, "from-oidc-token", "", "OIDC token source for provider credentials")
 	return c
 }
 
@@ -84,6 +87,9 @@ func newProviderUpdateCommand() *cobra.Command {
 		fromExisting, fromGcloudADC, runtimeCredentials bool
 		globalProfile                                   bool
 		globalProfileSet                                bool
+		fromOIDCToken                                   string
+		wait                                            bool
+		timeout                                         uint32
 	)
 	c := &cobra.Command{
 		Use:   "update NAME",
@@ -137,5 +143,8 @@ func newProviderUpdateCommand() *cobra.Command {
 	f.StringArrayVar(&configPairs, "config", nil, "provider config key/value pair")
 	f.BoolVar(&globalProfile, "global-profile", false, "use a platform-scoped (global) provider profile")
 	f.StringArrayVar(&expiresAt, "credential-expires-at", nil, "credential expiry (KEY=TIMESTAMP); epoch ms or RFC3339, 0 clears")
+	f.StringVar(&fromOIDCToken, "from-oidc-token", "", "OIDC token source for provider credentials")
+	f.BoolVar(&wait, "wait", false, "wait until provider is ready after update")
+	f.Uint32Var(&timeout, "timeout", 30, "wait timeout in seconds (1-3600)")
 	return c
 }

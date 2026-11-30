@@ -104,9 +104,11 @@ func TestSSHConfigBlock(t *testing.T) {
 		"LogLevel ERROR",
 		"ServerAliveInterval 15",
 		"ServerAliveCountMax 3",
+		"ControlMaster no",
+		"ControlPath none",
+		"ControlPersist no",
 		"--gateway-name mygw",
 		"--name mysb",
-		"--workspace default",
 	} {
 		if !strings.Contains(block, want) {
 			t.Errorf("SSHConfigBlock missing %q in:\n%s", want, block)
@@ -191,7 +193,10 @@ func TestWallClock(t *testing.T) {
 }
 
 func TestSSHConfigBlock_SpecialCharsEscaped(t *testing.T) {
-	target := &gatewayconfig.Target{Name: "my gateway"}
+	target := &gatewayconfig.Target{
+		Name:     "my gateway",
+		Resolved: &gatewayconfig.Resolved{Name: "my gateway"},
+	}
 	block := SSHConfigBlock("my sb", "ws", target)
 	if !strings.Contains(block, "'my gateway'") {
 		t.Errorf("gateway name not escaped in:\n%s", block)

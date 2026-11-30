@@ -36,11 +36,16 @@ func newGatewayCommand() *cobra.Command {
 // parents, so this is a separate instance sharing runLogin (login.go).
 func newGatewayLoginCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "login",
+		Use:   "login [name]",
 		Short: "Log in to a gateway via OIDC browser flow",
 		Long:  "Open a browser for OIDC authentication and persist the token to disk.",
-		Args:  cobra.NoArgs,
-		RunE:  runLogin,
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				viper.Set("gateway", args[0])
+			}
+			return runLogin(cmd, args)
+		},
 	}
 }
 
@@ -67,13 +72,24 @@ func newGatewayListCommand() *cobra.Command {
 	return c
 }
 
-// newGatewaySelectCommand builds `gateway select <name>`.
+// newGatewaySelectCommand builds `gateway select [name]`.
 func newGatewaySelectCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "select <name>",
+		Use:   "select [name]",
 		Short: "Set the active gateway",
-		Args:  cobra.ExactArgs(1),
+		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				env, err := gatewayconfig.NewOSEnv()
+				if err != nil {
+					return err
+				}
+				gateways, err := gatewayconfig.ListDetailed(env)
+				if err != nil {
+					return err
+				}
+				return output.RenderGatewayList(cmd.OutOrStdout(), gateways, output.FormatTable)
+			}
 			name := args[0]
 			env, err := gatewayconfig.NewOSEnv()
 			if err != nil {
@@ -115,14 +131,27 @@ func gatewayEnvOverrideWarning(selectedName string, getenv func(string) string) 
 	)
 }
 
-// newGatewayRemoveCommand builds `gateway remove <name>`.
+// newGatewayRemoveCommand builds `gateway remove [name]`.
 func newGatewayRemoveCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "remove <name>",
+		Use:   "remove [name]",
 		Short: "Remove a gateway registration",
-		Args:  cobra.ExactArgs(1),
+		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			name := args[0]
+			var name string
+			if len(args) > 0 {
+				name = args[0]
+			} else {
+				env, err := gatewayconfig.NewOSEnv()
+				if err != nil {
+					return err
+				}
+				active, err := gatewayconfig.ActiveGateway(env)
+				if err != nil {
+					return &UsageError{Err: fmt.Errorf("no gateway name given and no active gateway set")}
+				}
+				name = active
+			}
 			env, err := gatewayconfig.NewOSEnv()
 			if err != nil {
 				return err
@@ -154,10 +183,13 @@ func newGatewayRemoveCommand() *cobra.Command {
 // gateway (or -g/--gateway) like login does, via the same Resolve call.
 func newGatewayLogoutCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "logout",
+		Use:   "logout [name]",
 		Short: "Remove the cached token for a gateway, keeping its registration",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				viper.Set("gateway", args[0])
+			}
 			if err := applyVaultAuthSource(cmd.Context()); err != nil {
 				return err
 			}

@@ -69,7 +69,7 @@ func newLogsCommand() *cobra.Command {
 	f.Uint32VarP(&lines, "n", "n", 200, "number of log lines to return")
 	f.BoolVar(&tail, "tail", false, "stream live logs")
 	f.StringVar(&since, "since", "", "only show logs from this duration ago (e.g. 5m, 1h, 30s)")
-	f.StringSliceVar(&sources, "source", []string{"all"}, "filter by source: gateway, sandbox, or all")
+	f.StringArrayVar(&sources, "source", []string{"all"}, "filter by source: gateway, sandbox, or all")
 	f.StringVar(&level, "level", "", "minimum log level: error, warn, info, debug, trace")
 	f.StringVarP(&file, "file", "f", "", "manifest file to read sandbox name from (- for stdin)")
 	return c

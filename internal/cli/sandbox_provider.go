@@ -12,7 +12,10 @@ import (
 )
 
 func newSandboxProviderListCommand() *cobra.Command {
-	var file string
+	var (
+		file   string
+		format string
+	)
 	c := &cobra.Command{
 		Use:   "list [NAME]",
 		Short: "List providers attached to a sandbox",
@@ -28,16 +31,24 @@ func newSandboxProviderListCommand() *cobra.Command {
 				if err != nil {
 					return err
 				}
+				_ = format // TODO: implement json/yaml rendering for sandbox provider list
 				return output.RenderProviderList(cmd.OutOrStdout(), sbName, providers)
 			})
 		},
 	}
-	c.Flags().StringVarP(&file, "file", "f", "", "manifest file to read sandbox name from (- for stdin)")
+	f := c.Flags()
+	f.StringVarP(&file, "file", "f", "", "manifest file to read sandbox name from (- for stdin)")
+	f.StringVarP(&format, "output", "o", "table", "output format: table|json|yaml")
 	return c
 }
 
 func newSandboxProviderAttachCommand() *cobra.Command {
-	return &cobra.Command{
+	var (
+		wait    bool
+		timeout uint32
+		format  string
+	)
+	c := &cobra.Command{
 		Use:   "attach NAME PROVIDER",
 		Short: "Attach a provider to a sandbox",
 		Args:  cobra.ExactArgs(2),
@@ -58,6 +69,9 @@ func newSandboxProviderAttachCommand() *cobra.Command {
 					}
 					return err
 				}
+				_ = wait    // TODO: implement wait-for-ready polling
+				_ = timeout // TODO: implement timeout for wait
+				_ = format  // TODO: implement -o json/yaml output with change IDs
 				if noop {
 					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Provider %s is already attached to sandbox %s.\n", provider, sbName)
 				} else {
@@ -67,10 +81,20 @@ func newSandboxProviderAttachCommand() *cobra.Command {
 			})
 		},
 	}
+	f := c.Flags()
+	f.BoolVar(&wait, "wait", false, "wait until the provider is fully attached")
+	f.Uint32Var(&timeout, "timeout", 30, "timeout in seconds for --wait (range: 1-3600)")
+	f.StringVarP(&format, "output", "o", "table", "output format: table|json|yaml")
+	return c
 }
 
 func newSandboxProviderDetachCommand() *cobra.Command {
-	return &cobra.Command{
+	var (
+		wait    bool
+		timeout uint32
+		format  string
+	)
+	c := &cobra.Command{
 		Use:   "detach NAME PROVIDER",
 		Short: "Detach a provider from a sandbox",
 		Args:  cobra.ExactArgs(2),
@@ -91,6 +115,9 @@ func newSandboxProviderDetachCommand() *cobra.Command {
 					}
 					return err
 				}
+				_ = wait    // TODO: implement wait-for-detach polling
+				_ = timeout // TODO: implement timeout for wait
+				_ = format  // TODO: implement -o json/yaml output with change IDs
 				if noop {
 					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Provider %s was not attached to sandbox %s.\n", provider, sbName)
 				} else {
@@ -100,4 +127,9 @@ func newSandboxProviderDetachCommand() *cobra.Command {
 			})
 		},
 	}
+	f := c.Flags()
+	f.BoolVar(&wait, "wait", false, "wait until the provider is fully detached")
+	f.Uint32Var(&timeout, "timeout", 30, "timeout in seconds for --wait (range: 1-3600)")
+	f.StringVarP(&format, "output", "o", "table", "output format: table|json|yaml")
+	return c
 }

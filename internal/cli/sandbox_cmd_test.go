@@ -166,7 +166,7 @@ func TestPolicyLint_Clean(t *testing.T) {
 	if err != nil {
 		t.Fatalf("lint clean: %v", err)
 	}
-	if !strings.Contains(out, "no problems found") {
+	if !strings.Contains(out, "policy is valid") {
 		t.Errorf("out = %q", out)
 	}
 }

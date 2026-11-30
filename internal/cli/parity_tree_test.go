@@ -189,7 +189,7 @@ var upstreamCommandClassifications = map[string]commandClassification{
 	"completions": {Status: "unimplemented", CardID: "MCS-1713"},
 	// Excluded commands
 	"term":      {Status: "excluded", DecisionID: "D2"},
-	"ssh-proxy": {Status: "excluded", DecisionID: "D9"},
+	"ssh-proxy": {Status: "implemented"},
 }
 
 func loadUpstreamTree(t *testing.T) upstreamCLITree {

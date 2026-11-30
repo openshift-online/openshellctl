@@ -1,12 +1,16 @@
 package cli
 
 import (
+	"encoding/json"
+	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"sigs.k8s.io/yaml"
 )
 
 func newWhoamiCommand() *cobra.Command {
+	var format string
 	c := &cobra.Command{
 		Use:   "whoami",
 		Short: "Show the current authenticated identity",
@@ -42,17 +46,51 @@ func newWhoamiCommand() *cobra.Command {
 				return err
 			}
 
-			cmd.Println("Current User")
-			cmd.Println()
-			cmd.Printf("  Subject: %s\n", user.Subject)
-			if user.DisplayName != "" {
-				cmd.Printf("  Name: %s\n", user.DisplayName)
-			}
-			cmd.Printf("  Provider: %s\n", user.IdentityProvider)
-			cmd.Printf("  Roles: %s\n", strings.Join(user.Roles, ", "))
-			cmd.Printf("  Scopes: %s\n", strings.Join(user.Scopes, ", "))
-			return nil
+			return renderWhoami(cmd.OutOrStdout(), whoamiView{
+				Subject:  user.Subject,
+				Name:     user.DisplayName,
+				Provider: user.IdentityProvider,
+				Roles:    user.Roles,
+				Scopes:   user.Scopes,
+			}, format)
 		},
 	}
+	c.Flags().StringVarP(&format, "output", "o", "table", "output format: table|json|yaml")
 	return c
+}
+
+type whoamiView struct {
+	Subject  string   `json:"subject"`
+	Name     string   `json:"name,omitempty"`
+	Provider string   `json:"provider"`
+	Roles    []string `json:"roles"`
+	Scopes   []string `json:"scopes"`
+}
+
+func renderWhoami(w io.Writer, v whoamiView, format string) error {
+	switch format {
+	case "json":
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		return enc.Encode(v)
+	case "yaml":
+		data, err := yaml.Marshal(v)
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(data)
+		return err
+	default:
+		sb := &strings.Builder{}
+		sb.WriteString("Current User\n\n")
+		sb.WriteString("  Subject: " + v.Subject + "\n")
+		if v.Name != "" {
+			sb.WriteString("  Name: " + v.Name + "\n")
+		}
+		sb.WriteString("  Provider: " + v.Provider + "\n")
+		sb.WriteString("  Roles: " + strings.Join(v.Roles, ", ") + "\n")
+		sb.WriteString("  Scopes: " + strings.Join(v.Scopes, ", ") + "\n")
+		_, err := io.WriteString(w, sb.String())
+		return err
+	}
 }

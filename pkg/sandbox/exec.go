@@ -18,16 +18,17 @@ const MaxStdinPayload = 4 * 1024 * 1024
 
 // ExecRequest is the resolved input for a one-shot exec.
 type ExecRequest struct {
-	Workspace string
-	Name      string
-	Command   []string
-	Workdir   string
-	Timeout   uint32 // seconds, 0 = none
-	Env       map[string]string
-	Stdin     []byte
-	TTY       bool
-	Cols      uint32
-	Rows      uint32
+	Workspace    string
+	Name         string
+	Command      []string
+	Workdir      string
+	Timeout      uint32 // seconds, 0 = none
+	Env          map[string]string
+	Stdin        []byte
+	TTY          bool
+	NoLoginShell bool
+	Cols         uint32
+	Rows         uint32
 }
 
 // ResolveExecTTY resolves the effective tty value for exec (run.rs:1461-1462):

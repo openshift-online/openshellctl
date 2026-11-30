@@ -53,9 +53,10 @@ func newSandboxSSHConfigCommand() *cobra.Command {
 	return c
 }
 
-// SSHConfigBlock builds the ssh_config(5) block from A.12 (ssh.rs:1503-1517).
-// shellEscape is applied to the ProxyCommand arguments. The gateway name comes
-// from the resolved target's directory slug; if unavailable, falls back to "default". Pure.
+// SSHConfigBlock builds the ssh_config(5) block matching upstream v0.1.10
+// (ssh.rs render_ssh_config). shellEscape is applied to ProxyCommand arguments.
+// The gateway name comes from the resolved target's directory slug; if
+// unavailable, falls back to "default". Pure.
 func SSHConfigBlock(name, workspace string, target *gatewayconfig.Target) string {
 	gwName := "default"
 	if slug, ok := target.DirName(); ok {
@@ -75,12 +76,14 @@ func SSHConfigBlock(name, workspace string, target *gatewayconfig.Target) string
   LogLevel ERROR
   ServerAliveInterval 15
   ServerAliveCountMax 3
-  ProxyCommand %s ssh-proxy --gateway-name %s --name %s --workspace %s
+  ControlMaster no
+  ControlPath none
+  ControlPersist no
+  ProxyCommand %s ssh-proxy --gateway-name %s --name %s
 `,
 		name, workspace,
 		transfer.ShellEscape(exe),
 		transfer.ShellEscape(gwName),
 		transfer.ShellEscape(name),
-		transfer.ShellEscape(workspace),
 	)
 }

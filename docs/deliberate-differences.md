@@ -103,7 +103,7 @@ supported through the existing raw-mode SSH path.
 
 **Decision**: D2, settled 2026-11-30 as part of epic MCS-1618 plan 0028.
 
-## Parity decisions record (D1–D8)
+## Parity decisions record (D1–D10)
 
 The following decisions govern openshellctl's parity strategy with the upstream
 Rust CLI. Settled 2026-11-30 as part of epic MCS-1618 (plan 0028).
@@ -119,3 +119,4 @@ Rust CLI. Settled 2026-11-30 as part of epic MCS-1618 (plan 0028).
 | D7 | Match upstream comma-splitting: `StringArray` for `Vec<String>` flags | `--env`, `--label`, `--provider`, `--upload`, `--source` switch from `StringSlice` to `StringArray` |
 | D8 | Keep openshellctl-only flags and make dead ones work | Existing extension flags (`--replace`, `--file`, `--param`, etc.) are retained; dead flags are either wired or removed |
 | D9 | `ssh-proxy` excluded — hidden internal command | openshellctl references `ssh-proxy` mode in ProxyCommand output but does not expose it as a user-facing cobra subcommand; the SSH proxy is handled internally |
+| D10 | `policy lint` output format aligned with upstream | Success: `<file>: policy is valid`; findings: `error: <message>` to stderr; exit code 1 for failures, 0 for clean; no emoji markers |

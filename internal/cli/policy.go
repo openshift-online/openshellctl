@@ -11,8 +11,9 @@ import (
 
 func newPolicyCommand() *cobra.Command {
 	p := &cobra.Command{
-		Use:   "policy",
-		Short: "Work with sandbox policies",
+		Use:     "policy",
+		Aliases: []string{"pol"},
+		Short:   "Work with sandbox policies",
 	}
 	p.AddCommand(newPolicyLintCommand())
 	return p
@@ -20,7 +21,7 @@ func newPolicyCommand() *cobra.Command {
 
 func newPolicyLintCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "lint <file>",
+		Use:   "lint POLICY",
 		Short: "Check a sandbox policy for problems (client-side; the gateway is authoritative)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -34,11 +35,11 @@ func newPolicyLintCommand() *cobra.Command {
 			}
 			findings := policyyaml.Lint(policy)
 			if len(findings) == 0 {
-				cmd.Printf("✓ %s: no problems found\n", args[0])
+				cmd.Printf("%s: policy is valid\n", args[0])
 				return nil
 			}
 			for _, f := range findings {
-				cmd.PrintErrf("  ✗ %s\n", f.Error())
+				cmd.PrintErrf("error: %s\n", f.Error())
 			}
 			return fmt.Errorf("%s: %d problem(s) found", args[0], len(findings))
 		},

@@ -58,6 +58,9 @@ func newProviderListCommand() *cobra.Command {
 		limit         int
 		names         bool
 		allWorkspaces bool
+		pageSize      uint32
+		pageToken     string
+		labelSelector string
 	)
 	c := &cobra.Command{
 		Use:   "list",
@@ -82,6 +85,9 @@ func newProviderListCommand() *cobra.Command {
 	f.IntVar(&limit, "limit", 100, "page size for provider listing")
 	f.BoolVar(&names, "names", false, "print only provider names, one per line")
 	f.BoolVar(&allWorkspaces, "all-workspaces", false, "list providers across all workspaces")
+	f.Uint32Var(&pageSize, "page-size", 0, "number of results per page (0 = server default)")
+	f.StringVar(&pageToken, "page-token", "", "continuation token for the next page")
+	f.StringVar(&labelSelector, "label-selector", "", "filter providers by label selector")
 	return c
 }
 

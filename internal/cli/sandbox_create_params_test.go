@@ -43,7 +43,7 @@ func writeManifestFile(t *testing.T, content string) string {
 // TestSandboxCreate_Param_SubstitutesIntoCommand is the card's first
 // acceptance criterion end to end: -p NAME=X -p PROMPT="a, b: c" creates a
 // sandbox named X whose command's third element is exactly "a, b: c" — a
-// value containing both a comma and a colon, which a StringSlice flag or raw
+// value containing both a comma and a colon, which a comma-splitting flag or raw
 // text substitution would have corrupted.
 func TestSandboxCreate_Param_SubstitutesIntoCommand(t *testing.T) {
 	path := writeManifestFile(t, templatedManifest)

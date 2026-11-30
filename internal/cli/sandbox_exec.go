@@ -15,15 +15,16 @@ import (
 
 func newSandboxExecCommand() *cobra.Command {
 	var (
-		name    string
-		file    string
-		workdir string
-		timeout uint32
-		envs    []string
+		name         string
+		file         string
+		workdir      string
+		timeout      uint32
+		envs         []string
+		noLoginShell bool
 	)
 	ttyState := &ttyTriState{}
 	c := &cobra.Command{
-		Use:                "exec [--name NAME] -- COMMAND...",
+		Use:                "exec [SANDBOX] [--name NAME] -- COMMAND...",
 		Short:              "Run a command in a sandbox",
 		DisableFlagParsing: false,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -31,6 +32,17 @@ func newSandboxExecCommand() *cobra.Command {
 			if len(command) == 0 {
 				return &UsageError{Err: fmt.Errorf("a command is required (use -- COMMAND...)")}
 			}
+
+			// Resolve positional sandbox name: the first arg before -- that
+			// is not a flag is the sandbox name, if --name was not set.
+			positionalName := extractPositionalName(cmd, args)
+			if positionalName != "" && cmd.Flags().Changed("name") {
+				return &UsageError{Err: fmt.Errorf("cannot specify both positional SANDBOX name and --name flag")}
+			}
+			if positionalName != "" {
+				name = positionalName
+			}
+
 			envMap, err := sandbox.ParseEnvPairs(envs)
 			if err != nil {
 				return &UsageError{Err: err}
@@ -58,13 +70,14 @@ func newSandboxExecCommand() *cobra.Command {
 				defer saveLastSandbox(target, ws, sbName)
 
 				req := &sandbox.ExecRequest{
-					Workspace: ws,
-					Name:      sbName,
-					Command:   command,
-					Workdir:   workdir,
-					Timeout:   timeout,
-					Env:       envMap,
-					TTY:       useTTY,
+					Workspace:    ws,
+					Name:         sbName,
+					Command:      command,
+					Workdir:      workdir,
+					Timeout:      timeout,
+					Env:          envMap,
+					TTY:          useTTY,
+					NoLoginShell: noLoginShell,
 				}
 
 				// Interactive path only when --tty forced AND stdin is a real terminal.
@@ -86,9 +99,29 @@ func newSandboxExecCommand() *cobra.Command {
 	f.Var(ttyStateFlag{ttyState, false}, "no-tty", "disable pseudo-terminal allocation")
 	f.Lookup("tty").NoOptDefVal = "true"
 	f.Lookup("no-tty").NoOptDefVal = "true"
-	f.StringSliceVar(&envs, "env", nil, "env KEY=VALUE (repeatable)")
+	f.StringArrayVar(&envs, "env", nil, "env KEY=VALUE (repeatable)")
+	f.BoolVar(&noLoginShell, "no-login-shell", false, "skip login shell wrapping")
 	f.StringVarP(&file, "file", "f", "", "manifest file to read sandbox name from (- for stdin)")
 	return c
+}
+
+// extractPositionalName returns the first non-flag argument before "--" as the
+// sandbox name, if the user passed a positional. Returns "" if no positional.
+func extractPositionalName(cmd *cobra.Command, args []string) string {
+	// cobra passes args after its own parsing. If ArgsLenAtDash >= 0,
+	// args[:dash] are before --, args[dash:] are after --. The positional
+	// sandbox name, if any, is the first arg before --.
+	dash := cmd.ArgsLenAtDash()
+	var before []string
+	if dash >= 0 {
+		before = args[:dash]
+	} else {
+		before = args
+	}
+	if len(before) > 0 {
+		return before[0]
+	}
+	return ""
 }
 
 // runExecStreaming runs the one-shot exec, reading stdin (capped) when not a TTY.
