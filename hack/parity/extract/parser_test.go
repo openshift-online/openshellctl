@@ -1,0 +1,418 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+)
+
+func testdataPath(name string) string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(file), "testdata", name)
+}
+
+func loadFixture(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(testdataPath(name))
+	if err != nil {
+		t.Fatalf("load fixture %s: %v", name, err)
+	}
+	return string(b)
+}
+
+func findCommand(cmds []CommandDef, path []string) *CommandDef {
+	for i := range cmds {
+		if matchPath(cmds[i].Path, path) {
+			return &cmds[i]
+		}
+		if cmds[i].Children != nil {
+			if c := findCommand(cmds[i].Children, path); c != nil {
+				return c
+			}
+		}
+	}
+	return nil
+}
+
+func matchPath(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func countLeaves(cmds []CommandDef) int {
+	n := 0
+	for _, c := range cmds {
+		if len(c.Children) > 0 {
+			n += countLeaves(c.Children)
+		} else {
+			n++
+		}
+	}
+	return n
+}
+
+func countGroups(cmds []CommandDef) int {
+	n := 0
+	for _, c := range cmds {
+		if len(c.Children) > 0 {
+			n++
+			n += countGroups(c.Children)
+		}
+	}
+	return n
+}
+
+func TestParse_V0110_LeafAndGroupCount(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	if tree.Tag != "v0.1.10" {
+		t.Errorf("tag = %q, want v0.1.10", tree.Tag)
+	}
+
+	leaves := countLeaves(tree.Commands)
+	if leaves != 95 {
+		t.Errorf("leaf commands = %d, want 95", leaves)
+	}
+
+	groups := countGroups(tree.Commands)
+	if groups != 17 {
+		t.Errorf("command groups = %d, want 17", groups)
+	}
+}
+
+func TestParse_V0110_TopLevelCommands(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	want := []string{
+		"sandbox", "forward", "service", "logs", "policy", "settings",
+		"rule", "provider", "profile", "workspace", "secret", "gateway",
+		"status", "whoami", "doctor", "term", "completions", "ssh-proxy",
+	}
+
+	if len(tree.Commands) != len(want) {
+		t.Fatalf("top-level commands = %d, want %d", len(tree.Commands), len(want))
+	}
+	for i, w := range want {
+		if tree.Commands[i].Name != w {
+			t.Errorf("command[%d] = %q, want %q", i, tree.Commands[i].Name, w)
+		}
+	}
+}
+
+func TestParse_V0110_GlobalFlags(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	if len(tree.GlobalFlags) != 8 {
+		t.Fatalf("global flags = %d, want 8", len(tree.GlobalFlags))
+	}
+
+	gw := tree.GlobalFlags[0]
+	if gw.Long != "gateway" || gw.Short != "g" || gw.Env != "OPENSHELL_GATEWAY" {
+		t.Errorf("gateway flag: long=%q short=%q env=%q", gw.Long, gw.Short, gw.Env)
+	}
+}
+
+func TestParse_V0110_Aliases(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	tests := []struct {
+		name    string
+		aliases []string
+	}{
+		{"sandbox", []string{"sb"}},
+		{"forward", []string{"fwd"}},
+		{"service", []string{"svc"}},
+		{"logs", []string{"lg"}},
+		{"policy", []string{"pol"}},
+		{"rule", []string{"rl"}},
+		{"workspace", []string{"ws"}},
+		{"gateway", []string{"gw"}},
+		{"doctor", []string{"dr"}},
+	}
+	for _, tt := range tests {
+		cmd := findCommand(tree.Commands, []string{tt.name})
+		if cmd == nil {
+			t.Errorf("%s: not found", tt.name)
+			continue
+		}
+		if len(cmd.Aliases) != len(tt.aliases) {
+			t.Errorf("%s aliases = %v, want %v", tt.name, cmd.Aliases, tt.aliases)
+			continue
+		}
+		for i := range tt.aliases {
+			if cmd.Aliases[i] != tt.aliases[i] {
+				t.Errorf("%s alias[%d] = %q, want %q", tt.name, i, cmd.Aliases[i], tt.aliases[i])
+			}
+		}
+	}
+}
+
+func TestParse_V0110_HiddenCommands(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	rule := findCommand(tree.Commands, []string{"rule"})
+	if rule == nil || !rule.Hidden {
+		t.Error("rule should be hidden")
+	}
+
+	sshProxy := findCommand(tree.Commands, []string{"ssh-proxy"})
+	if sshProxy == nil || !sshProxy.Hidden {
+		t.Error("ssh-proxy should be hidden")
+	}
+
+	doctor := findCommand(tree.Commands, []string{"doctor"})
+	if doctor == nil || !doctor.Hidden {
+		t.Error("doctor should be hidden")
+	}
+
+	sandbox := findCommand(tree.Commands, []string{"sandbox"})
+	if sandbox == nil || sandbox.Hidden {
+		t.Error("sandbox should NOT be hidden")
+	}
+}
+
+func TestParse_V0110_SandboxCreateFlags(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	create := findCommand(tree.Commands, []string{"sandbox", "create"})
+	if create == nil {
+		t.Fatal("sandbox create not found")
+	}
+
+	flagByLong := map[string]Flag{}
+	for _, f := range create.Flags {
+		flagByLong[f.Long] = f
+	}
+
+	t.Run("env flag uses long override", func(t *testing.T) {
+		f, ok := flagByLong["env"]
+		if !ok {
+			t.Fatal("--env flag not found")
+		}
+		if f.Name != "envs" {
+			t.Errorf("--env field name = %q, want 'envs'", f.Name)
+		}
+		if f.Type != "Vec<String>" {
+			t.Errorf("--env type = %q, want Vec<String>", f.Type)
+		}
+	})
+
+	t.Run("label flag uses long override", func(t *testing.T) {
+		f, ok := flagByLong["label"]
+		if !ok {
+			t.Fatal("--label flag not found")
+		}
+		if f.Name != "labels" {
+			t.Errorf("--label field name = %q, want 'labels'", f.Name)
+		}
+	})
+
+	t.Run("output flag has short and value_enum", func(t *testing.T) {
+		f, ok := flagByLong["output"]
+		if !ok {
+			t.Fatal("--output flag not found")
+		}
+		if f.Short != "o" {
+			t.Errorf("--output short = %q, want 'o'", f.Short)
+		}
+		if !f.ValueEnum {
+			t.Error("--output should be value_enum")
+		}
+	})
+
+	t.Run("template conflicts_with", func(t *testing.T) {
+		f, ok := flagByLong["template"]
+		if !ok {
+			t.Fatal("--template flag not found")
+		}
+		if len(f.ConflictsWith) == 0 {
+			t.Error("--template should have conflicts_with")
+		}
+	})
+
+	t.Run("keep is hidden", func(t *testing.T) {
+		f, ok := flagByLong["keep"]
+		if !ok {
+			t.Fatal("--keep flag not found")
+		}
+		if !f.Hidden {
+			t.Error("--keep should be hidden")
+		}
+	})
+
+	t.Run("command positional is last", func(t *testing.T) {
+		if len(create.Positionals) != 1 {
+			t.Fatalf("positionals = %d, want 1", len(create.Positionals))
+		}
+		p := create.Positionals[0]
+		if p.Name != "command" || !p.Last {
+			t.Errorf("positional = %+v, want name=command last=true", p)
+		}
+	})
+}
+
+func TestParse_V0110_SandboxProviderChildren(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	sp := findCommand(tree.Commands, []string{"sandbox", "provider"})
+	if sp == nil {
+		t.Fatal("sandbox provider not found")
+	}
+	if len(sp.Children) != 4 {
+		t.Fatalf("sandbox provider children = %d, want 4", len(sp.Children))
+	}
+	want := []string{"list", "attach", "detach", "status"}
+	for i, w := range want {
+		if sp.Children[i].Name != w {
+			t.Errorf("sandbox provider child[%d] = %q, want %q", i, sp.Children[i].Name, w)
+		}
+	}
+}
+
+func TestParse_V0110_FlattenedFields(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	// provider update uses #[command(flatten)] readiness: ProviderReadinessArgs
+	update := findCommand(tree.Commands, []string{"provider", "update"})
+	if update == nil {
+		t.Fatal("provider update not found")
+	}
+
+	flagByLong := map[string]Flag{}
+	for _, f := range update.Flags {
+		flagByLong[f.Long] = f
+	}
+	if _, ok := flagByLong["wait"]; !ok {
+		t.Error("provider update missing --wait from flattened ProviderReadinessArgs")
+	}
+	if _, ok := flagByLong["timeout"]; !ok {
+		t.Error("provider update missing --timeout from flattened ProviderReadinessArgs")
+	}
+}
+
+func TestParse_V015_Parses(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.5.rs")
+	tree := Parse(src, "v0.1.5")
+
+	if tree.Tag != "v0.1.5" {
+		t.Errorf("tag = %q, want v0.1.5", tree.Tag)
+	}
+
+	leaves := countLeaves(tree.Commands)
+	if leaves < 70 {
+		t.Errorf("v0.1.5 leaf commands = %d, expected at least 70", leaves)
+	}
+
+	groups := countGroups(tree.Commands)
+	if groups < 10 {
+		t.Errorf("v0.1.5 command groups = %d, expected at least 10", groups)
+	}
+}
+
+func TestCamelToKebab(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"Create", "create"},
+		{"SshConfig", "ssh-config"},
+		{"ListProfiles", "list-profiles"},
+		{"ApproveAll", "approve-all"},
+		{"InlineSecrets", "inline-secrets"},
+		{"SshProxy", "ssh-proxy"},
+	}
+	for _, tt := range tests {
+		got := camelToKebab(tt.in)
+		if got != tt.want {
+			t.Errorf("camelToKebab(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestSnakeToKebab(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"no_keep", "no-keep"},
+		{"gateway_insecure", "gateway-insecure"},
+		{"name", "name"},
+		{"no_credential_warnings", "no-credential-warnings"},
+	}
+	for _, tt := range tests {
+		got := snakeToKebab(tt.in)
+		if got != tt.want {
+			t.Errorf("snakeToKebab(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestSplitAttrParts(t *testing.T) {
+	tests := []struct {
+		in   string
+		want []string
+	}{
+		{"long, short = 'g', env = \"OPENSHELL_GATEWAY\"", []string{"long", "short = 'g'", "env = \"OPENSHELL_GATEWAY\""}},
+		{"conflicts_with_all = [\"keep\", \"editor\"]", []string{"conflicts_with_all = [\"keep\", \"editor\"]"}},
+		{"short = 'o', long = \"output\", value_enum, default_value_t = OutputFormat::Table", []string{"short = 'o'", "long = \"output\"", "value_enum", "default_value_t = OutputFormat::Table"}},
+	}
+	for _, tt := range tests {
+		got := splitAttrParts(tt.in)
+		if len(got) != len(tt.want) {
+			t.Errorf("splitAttrParts(%q) = %v (len %d), want %v (len %d)", tt.in, got, len(got), tt.want, len(tt.want))
+			continue
+		}
+		for i := range tt.want {
+			if got[i] != tt.want[i] {
+				t.Errorf("splitAttrParts(%q)[%d] = %q, want %q", tt.in, i, got[i], tt.want[i])
+			}
+		}
+	}
+}
+
+func TestExtractQuoted(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{`long = "env"`, "env"},
+		{`env = "OPENSHELL_GATEWAY"`, "OPENSHELL_GATEWAY"},
+		{`long`, ""},
+	}
+	for _, tt := range tests {
+		got := extractQuoted(tt.in)
+		if got != tt.want {
+			t.Errorf("extractQuoted(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestExtractTupleType(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"    Provider(SandboxProviderCommands),", "SandboxProviderCommands"},
+		{"    Template(SandboxTemplateCommands),", "SandboxTemplateCommands"},
+		{"    Refresh(ProviderRefreshCommands),", "ProviderRefreshCommands"},
+		{"    Member(WorkspaceMemberCommands),", "WorkspaceMemberCommands"},
+	}
+	for _, tt := range tests {
+		got := extractTupleType(tt.in)
+		if got != tt.want {
+			t.Errorf("extractTupleType(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}

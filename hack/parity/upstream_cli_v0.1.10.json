@@ -1,0 +1,3240 @@
+{
+  "tag": "v0.1.10",
+  "global_flags": [
+    {
+      "name": "gateway",
+      "long": "gateway",
+      "short": "g",
+      "type": "Option\u003cString\u003e",
+      "env": "OPENSHELL_GATEWAY"
+    },
+    {
+      "name": "gateway_endpoint",
+      "long": "gateway-endpoint",
+      "type": "Option\u003cString\u003e",
+      "env": "OPENSHELL_GATEWAY_ENDPOINT"
+    },
+    {
+      "name": "gateway_insecure",
+      "long": "gateway-insecure",
+      "type": "bool",
+      "env": "OPENSHELL_GATEWAY_INSECURE"
+    },
+    {
+      "name": "workspace",
+      "long": "workspace",
+      "type": "String",
+      "default": "default",
+      "env": "OPENSHELL_WORKSPACE"
+    },
+    {
+      "name": "verbose",
+      "long": "verbose",
+      "short": "v",
+      "type": "u8"
+    },
+    {
+      "name": "color",
+      "long": "color",
+      "type": "ColorChoice",
+      "default": "ColorChoice::Auto",
+      "env": "OPENSHELL_COLOR",
+      "value_enum": true
+    },
+    {
+      "name": "help",
+      "long": "help",
+      "short": "h",
+      "type": "()"
+    },
+    {
+      "name": "version",
+      "long": "version",
+      "short": "V",
+      "type": "()"
+    }
+  ],
+  "commands": [
+    {
+      "path": [
+        "sandbox"
+      ],
+      "name": "sandbox",
+      "aliases": [
+        "sb"
+      ],
+      "children": [
+        {
+          "path": [
+            "sandbox",
+            "create"
+          ],
+          "name": "create",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "command",
+              "type": "Vec\u003cString\u003e",
+              "last": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "long": "name",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "template",
+              "long": "template",
+              "type": "Option\u003cString\u003e",
+              "conflicts_with": [
+                "from",
+                "gpu",
+                "cpu",
+                "memory",
+                "driver_config_json",
+                "envs",
+                "env_from"
+              ]
+            },
+            {
+              "name": "from",
+              "long": "from",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "upload",
+              "long": "upload",
+              "type": "Vec\u003cString\u003e",
+              "conflicts_with": [
+                "command"
+              ]
+            },
+            {
+              "name": "no_git_ignore",
+              "long": "no-git-ignore",
+              "type": "bool",
+              "requires": [
+                "upload"
+              ]
+            },
+            {
+              "name": "keep",
+              "long": "keep",
+              "type": "bool",
+              "conflicts_with": [
+                "no_keep"
+              ],
+              "hidden": true
+            },
+            {
+              "name": "no_keep",
+              "long": "no-keep",
+              "type": "bool",
+              "conflicts_with": [
+                "keep",
+                "editor",
+                "forward",
+                "expose"
+              ]
+            },
+            {
+              "name": "editor",
+              "long": "editor",
+              "type": "Option\u003cCliEditor\u003e",
+              "conflicts_with": [
+                "no_keep"
+              ],
+              "value_enum": true
+            },
+            {
+              "name": "gpu",
+              "long": "gpu",
+              "type": "Option\u003cGpuCliRequest\u003e"
+            },
+            {
+              "name": "cpu",
+              "long": "cpu",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "memory",
+              "long": "memory",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "driver_config_json",
+              "long": "driver-config-json",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "providers",
+              "long": "provider",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "policy",
+              "long": "policy",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "forward",
+              "long": "forward",
+              "type": "Option\u003cString\u003e",
+              "conflicts_with": [
+                "no_keep"
+              ]
+            },
+            {
+              "name": "expose",
+              "long": "expose",
+              "type": "Option\u003cu16\u003e",
+              "conflicts_with": [
+                "no_keep"
+              ]
+            },
+            {
+              "name": "expose_authorization_mode",
+              "long": "expose-authorization-mode",
+              "type": "CliServiceAuthorizationMode",
+              "requires": [
+                "expose"
+              ],
+              "value_enum": true
+            },
+            {
+              "name": "tty",
+              "long": "tty",
+              "type": "bool",
+              "overrides_with": "no_tty"
+            },
+            {
+              "name": "no_tty",
+              "long": "no-tty",
+              "type": "bool",
+              "overrides_with": "tty"
+            },
+            {
+              "name": "detach",
+              "long": "detach",
+              "type": "bool",
+              "conflicts_with": [
+                "editor"
+              ]
+            },
+            {
+              "name": "restart_policy",
+              "long": "restart-policy",
+              "type": "String"
+            },
+            {
+              "name": "timeout",
+              "long": "timeout",
+              "type": "Option\u003cstd::num::NonZeroU32\u003e"
+            },
+            {
+              "name": "auto_providers",
+              "long": "auto-providers",
+              "type": "bool",
+              "overrides_with": "no_auto_providers"
+            },
+            {
+              "name": "no_auto_providers",
+              "long": "no-auto-providers",
+              "type": "bool",
+              "overrides_with": "auto_providers"
+            },
+            {
+              "name": "labels",
+              "long": "label",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "annotations",
+              "long": "annotation",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "envs",
+              "long": "env",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "env_from",
+              "long": "env-from",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "no_credential_warnings",
+              "long": "no-credential-warnings",
+              "type": "bool"
+            },
+            {
+              "name": "approval_mode",
+              "long": "approval-mode",
+              "type": "String",
+              "default": "manual"
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "conflicts_with": [
+                "editor",
+                "no_keep",
+                "forward"
+              ],
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "get"
+          ],
+          "name": "get",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "policy_only",
+              "long": "policy-only",
+              "type": "bool",
+              "conflicts_with": [
+                "output"
+              ]
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "list"
+          ],
+          "name": "list",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "page_size",
+              "long": "page-size",
+              "type": "i32",
+              "default": "100"
+            },
+            {
+              "name": "page_token",
+              "long": "page-token",
+              "type": "String"
+            },
+            {
+              "name": "ids",
+              "long": "ids",
+              "type": "bool",
+              "conflicts_with": [
+                "names",
+                "output"
+              ]
+            },
+            {
+              "name": "names",
+              "long": "names",
+              "type": "bool",
+              "conflicts_with": [
+                "ids",
+                "output"
+              ]
+            },
+            {
+              "name": "selector",
+              "long": "selector",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "conflicts_with": [
+                "ids",
+                "names"
+              ],
+              "value_enum": true
+            },
+            {
+              "name": "all_workspaces",
+              "long": "all-workspaces",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "delete"
+          ],
+          "name": "delete",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "names",
+              "type": "Vec\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "all",
+              "long": "all",
+              "type": "bool",
+              "conflicts_with": [
+                "names"
+              ]
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "stop"
+          ],
+          "name": "stop",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "start"
+          ],
+          "name": "start",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "suspend"
+          ],
+          "name": "suspend",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "resume"
+          ],
+          "name": "resume",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "exec"
+          ],
+          "name": "exec",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "sandbox",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "command",
+              "type": "Vec\u003cString\u003e",
+              "required": true,
+              "last": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "long": "name",
+              "short": "n",
+              "type": "Option\u003cString\u003e",
+              "conflicts_with": [
+                "sandbox"
+              ]
+            },
+            {
+              "name": "workdir",
+              "long": "workdir",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "timeout",
+              "long": "timeout",
+              "type": "u32",
+              "default": "0"
+            },
+            {
+              "name": "tty",
+              "long": "tty",
+              "type": "bool",
+              "overrides_with": "no_tty"
+            },
+            {
+              "name": "no_tty",
+              "long": "no-tty",
+              "type": "bool",
+              "overrides_with": "tty"
+            },
+            {
+              "name": "no_login_shell",
+              "long": "no-login-shell",
+              "type": "bool"
+            },
+            {
+              "name": "envs",
+              "long": "env",
+              "type": "Vec\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "connect"
+          ],
+          "name": "connect",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "editor",
+              "long": "editor",
+              "type": "Option\u003cCliEditor\u003e",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "upload"
+          ],
+          "name": "upload",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "local-path",
+              "type": "String"
+            },
+            {
+              "name": "dest",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "no_git_ignore",
+              "long": "no-git-ignore",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "download"
+          ],
+          "name": "download",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "sandbox-path",
+              "type": "String"
+            },
+            {
+              "name": "dest",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "ssh-config"
+          ],
+          "name": "ssh-config",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "provider"
+          ],
+          "name": "provider",
+          "aliases": null,
+          "children": [
+            {
+              "path": [
+                "sandbox",
+                "provider",
+                "list"
+              ],
+              "name": "list",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "Option\u003cString\u003e"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "page_size",
+                  "long": "page-size",
+                  "type": "i32",
+                  "default": "100"
+                },
+                {
+                  "name": "page_token",
+                  "long": "page-token",
+                  "type": "String"
+                },
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Table",
+                  "value_enum": true
+                }
+              ]
+            },
+            {
+              "path": [
+                "sandbox",
+                "provider",
+                "attach"
+              ],
+              "name": "attach",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "String"
+                },
+                {
+                  "name": "provider",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "wait",
+                  "long": "wait",
+                  "type": "bool"
+                },
+                {
+                  "name": "timeout",
+                  "long": "timeout",
+                  "type": "u64",
+                  "default": "30"
+                },
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Table",
+                  "value_enum": true
+                }
+              ]
+            },
+            {
+              "path": [
+                "sandbox",
+                "provider",
+                "detach"
+              ],
+              "name": "detach",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "String"
+                },
+                {
+                  "name": "provider",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "wait",
+                  "long": "wait",
+                  "type": "bool"
+                },
+                {
+                  "name": "timeout",
+                  "long": "timeout",
+                  "type": "u64",
+                  "default": "30"
+                },
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Table",
+                  "value_enum": true
+                }
+              ]
+            },
+            {
+              "path": [
+                "sandbox",
+                "provider",
+                "status"
+              ],
+              "name": "status",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "String"
+                },
+                {
+                  "name": "provider",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "receipt",
+                  "long": "receipt",
+                  "type": "Option\u003cString\u003e"
+                },
+                {
+                  "name": "wait",
+                  "long": "wait",
+                  "type": "bool"
+                },
+                {
+                  "name": "timeout",
+                  "long": "timeout",
+                  "type": "u64",
+                  "default": "30"
+                },
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Table",
+                  "value_enum": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": [
+            "sandbox",
+            "template"
+          ],
+          "name": "template",
+          "aliases": null,
+          "children": [
+            {
+              "path": [
+                "sandbox",
+                "template",
+                "create"
+              ],
+              "name": "create",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "image",
+                  "long": "image",
+                  "type": "Option\u003cString\u003e"
+                },
+                {
+                  "name": "cpu",
+                  "long": "cpu",
+                  "type": "Option\u003cString\u003e"
+                },
+                {
+                  "name": "memory",
+                  "long": "memory",
+                  "type": "Option\u003cString\u003e"
+                },
+                {
+                  "name": "gpu",
+                  "long": "gpu",
+                  "type": "Option\u003cGpuCliRequest\u003e"
+                },
+                {
+                  "name": "driver_config_json",
+                  "long": "driver-config-json",
+                  "type": "Option\u003cString\u003e"
+                },
+                {
+                  "name": "ready_within",
+                  "long": "ready-within",
+                  "type": "Option\u003cString\u003e"
+                },
+                {
+                  "name": "max_burst",
+                  "long": "max-burst",
+                  "type": "Option\u003cu32\u003e"
+                },
+                {
+                  "name": "labels",
+                  "long": "label",
+                  "type": "Vec\u003cString\u003e"
+                },
+                {
+                  "name": "annotations",
+                  "long": "annotation",
+                  "type": "Vec\u003cString\u003e"
+                },
+                {
+                  "name": "envs",
+                  "long": "env",
+                  "type": "Vec\u003cString\u003e"
+                },
+                {
+                  "name": "no_credential_warnings",
+                  "long": "no-credential-warnings",
+                  "type": "bool"
+                },
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Table",
+                  "value_enum": true
+                }
+              ]
+            },
+            {
+              "path": [
+                "sandbox",
+                "template",
+                "get"
+              ],
+              "name": "get",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Table",
+                  "value_enum": true
+                }
+              ]
+            },
+            {
+              "path": [
+                "sandbox",
+                "template",
+                "list"
+              ],
+              "name": "list",
+              "aliases": null,
+              "flags": [
+                {
+                  "name": "page_size",
+                  "long": "page-size",
+                  "type": "i32",
+                  "default": "100"
+                },
+                {
+                  "name": "page_token",
+                  "long": "page-token",
+                  "type": "String"
+                },
+                {
+                  "name": "label_selector",
+                  "long": "label-selector",
+                  "type": "Option\u003cString\u003e"
+                },
+                {
+                  "name": "names",
+                  "long": "names",
+                  "type": "bool",
+                  "conflicts_with": [
+                    "output"
+                  ]
+                },
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Table",
+                  "conflicts_with": [
+                    "names"
+                  ],
+                  "value_enum": true
+                },
+                {
+                  "name": "all_workspaces",
+                  "long": "all-workspaces",
+                  "type": "bool"
+                }
+              ]
+            },
+            {
+              "path": [
+                "sandbox",
+                "template",
+                "delete"
+              ],
+              "name": "delete",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "names",
+                  "type": "Vec\u003cString\u003e",
+                  "required": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "forward"
+      ],
+      "name": "forward",
+      "aliases": [
+        "fwd"
+      ],
+      "children": [
+        {
+          "path": [
+            "forward",
+            "start"
+          ],
+          "name": "start",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "port",
+              "type": "String"
+            },
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "background",
+              "long": "background",
+              "short": "d",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "forward",
+            "stop"
+          ],
+          "name": "stop",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "port",
+              "type": "u16"
+            },
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "forward",
+            "list"
+          ],
+          "name": "list",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "forward",
+            "service"
+          ],
+          "name": "service",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "target_port",
+              "long": "target-port",
+              "type": "u16"
+            },
+            {
+              "name": "target_host",
+              "long": "target-host",
+              "type": "String",
+              "default": "127.0.0.1"
+            },
+            {
+              "name": "local",
+              "long": "local",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "service"
+      ],
+      "name": "service",
+      "aliases": [
+        "svc"
+      ],
+      "children": [
+        {
+          "path": [
+            "service",
+            "expose"
+          ],
+          "name": "expose",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "sandbox",
+              "type": "String"
+            },
+            {
+              "name": "target-port",
+              "type": "u16"
+            },
+            {
+              "name": "service",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "authorization_mode",
+              "long": "authorization-mode",
+              "type": "CliServiceAuthorizationMode",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "service",
+            "list"
+          ],
+          "name": "list",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "sandbox",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "page_size",
+              "long": "page-size",
+              "type": "i32",
+              "default": "100"
+            },
+            {
+              "name": "page_token",
+              "long": "page-token",
+              "type": "String"
+            },
+            {
+              "name": "all_workspaces",
+              "long": "all-workspaces",
+              "type": "bool",
+              "conflicts_with": [
+                "sandbox"
+              ]
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "service",
+            "get"
+          ],
+          "name": "get",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "sandbox",
+              "type": "String"
+            },
+            {
+              "name": "service",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "service",
+            "delete"
+          ],
+          "name": "delete",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "sandbox",
+              "type": "String"
+            },
+            {
+              "name": "service",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "logs"
+      ],
+      "name": "logs",
+      "aliases": [
+        "lg"
+      ],
+      "positionals": [
+        {
+          "name": "name",
+          "type": "Option\u003cString\u003e"
+        }
+      ],
+      "flags": [
+        {
+          "name": "n",
+          "long": "n",
+          "short": "n",
+          "type": "u32",
+          "default": "200"
+        },
+        {
+          "name": "tail",
+          "long": "tail",
+          "type": "bool"
+        },
+        {
+          "name": "since",
+          "long": "since",
+          "type": "Option\u003cString\u003e"
+        },
+        {
+          "name": "source",
+          "long": "source",
+          "type": "Vec\u003cString\u003e",
+          "default": "all"
+        },
+        {
+          "name": "level",
+          "long": "level",
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "path": [
+        "policy"
+      ],
+      "name": "policy",
+      "aliases": [
+        "pol"
+      ],
+      "children": [
+        {
+          "path": [
+            "policy",
+            "lint"
+          ],
+          "name": "lint",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "policy",
+              "type": "String"
+            }
+          ]
+        },
+        {
+          "path": [
+            "policy",
+            "set"
+          ],
+          "name": "set",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "policy",
+              "long": "policy",
+              "type": "String"
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            },
+            {
+              "name": "yes",
+              "long": "yes",
+              "type": "bool"
+            },
+            {
+              "name": "wait",
+              "long": "wait",
+              "type": "bool"
+            },
+            {
+              "name": "timeout",
+              "long": "timeout",
+              "type": "u64",
+              "default": "60"
+            }
+          ]
+        },
+        {
+          "path": [
+            "policy",
+            "update"
+          ],
+          "name": "update",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "add_endpoints",
+              "long": "add-endpoint",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "remove_endpoints",
+              "long": "remove-endpoint",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "add_allow",
+              "long": "add-allow",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "add_deny",
+              "long": "add-deny",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "remove_rules",
+              "long": "remove-rule",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "binaries",
+              "long": "binary",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "rule_name",
+              "long": "rule-name",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "any_binary",
+              "long": "any-binary",
+              "type": "bool",
+              "conflicts_with": [
+                "binaries"
+              ]
+            },
+            {
+              "name": "endpoint_path",
+              "long": "endpoint-path",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "dry_run",
+              "long": "dry-run",
+              "type": "bool"
+            },
+            {
+              "name": "wait",
+              "long": "wait",
+              "type": "bool"
+            },
+            {
+              "name": "timeout",
+              "long": "timeout",
+              "type": "u64",
+              "default": "60"
+            }
+          ]
+        },
+        {
+          "path": [
+            "policy",
+            "get"
+          ],
+          "name": "get",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "rev",
+              "long": "rev",
+              "type": "u32",
+              "default": "0"
+            },
+            {
+              "name": "full",
+              "long": "full",
+              "type": "bool",
+              "conflicts_with": [
+                "base"
+              ]
+            },
+            {
+              "name": "base",
+              "long": "base",
+              "type": "bool"
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "PolicyGetOutput",
+              "default": "PolicyGetOutput::Table",
+              "value_enum": true
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "policy",
+            "list"
+          ],
+          "name": "list",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "page_size",
+              "long": "page-size",
+              "type": "i32",
+              "default": "20"
+            },
+            {
+              "name": "page_token",
+              "long": "page-token",
+              "type": "String"
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "policy",
+            "delete"
+          ],
+          "name": "delete",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            },
+            {
+              "name": "yes",
+              "long": "yes",
+              "type": "bool"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "settings"
+      ],
+      "name": "settings",
+      "aliases": null,
+      "children": [
+        {
+          "path": [
+            "settings",
+            "get"
+          ],
+          "name": "get",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            },
+            {
+              "name": "json",
+              "long": "json",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "settings",
+            "set"
+          ],
+          "name": "set",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "key",
+              "long": "key",
+              "type": "String"
+            },
+            {
+              "name": "value",
+              "long": "value",
+              "type": "String"
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            },
+            {
+              "name": "yes",
+              "long": "yes",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "settings",
+            "delete"
+          ],
+          "name": "delete",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "key",
+              "long": "key",
+              "type": "String"
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            },
+            {
+              "name": "yes",
+              "long": "yes",
+              "type": "bool"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "rule"
+      ],
+      "name": "rule",
+      "aliases": [
+        "rl"
+      ],
+      "hidden": true,
+      "children": [
+        {
+          "path": [
+            "rule",
+            "get"
+          ],
+          "name": "get",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "status",
+              "long": "status",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "rule",
+            "approve"
+          ],
+          "name": "approve",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "chunk_id",
+              "long": "chunk-id",
+              "type": "String"
+            }
+          ]
+        },
+        {
+          "path": [
+            "rule",
+            "reject"
+          ],
+          "name": "reject",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "chunk_id",
+              "long": "chunk-id",
+              "type": "String"
+            },
+            {
+              "name": "reason",
+              "long": "reason",
+              "type": "String"
+            }
+          ]
+        },
+        {
+          "path": [
+            "rule",
+            "approve-all"
+          ],
+          "name": "approve-all",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ],
+          "flags": [
+            {
+              "name": "include_security_flagged",
+              "long": "include-security-flagged",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "rule",
+            "clear"
+          ],
+          "name": "clear",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "rule",
+            "history"
+          ],
+          "name": "history",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "provider"
+      ],
+      "name": "provider",
+      "aliases": null,
+      "children": [
+        {
+          "path": [
+            "provider",
+            "create"
+          ],
+          "name": "create",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "name",
+              "long": "name",
+              "type": "String"
+            },
+            {
+              "name": "provider_type",
+              "long": "type",
+              "type": "String"
+            },
+            {
+              "name": "labels",
+              "long": "label",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "from_existing",
+              "long": "from-existing",
+              "type": "bool",
+              "conflicts_with": [
+                "credentials",
+                "from_gcloud_adc",
+                "runtime_credentials",
+                "from_oidc_token"
+              ]
+            },
+            {
+              "name": "credentials",
+              "long": "credential",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "from_gcloud_adc",
+              "long": "from-gcloud-adc",
+              "type": "bool",
+              "conflicts_with": [
+                "from_existing",
+                "credentials",
+                "runtime_credentials",
+                "from_oidc_token"
+              ]
+            },
+            {
+              "name": "from_oidc_token",
+              "long": "from-oidc-token",
+              "type": "bool",
+              "conflicts_with": [
+                "from_existing",
+                "from_gcloud_adc",
+                "runtime_credentials"
+              ]
+            },
+            {
+              "name": "runtime_credentials",
+              "long": "runtime-credentials",
+              "type": "bool",
+              "conflicts_with": [
+                "from_existing",
+                "credentials",
+                "from_gcloud_adc",
+                "from_oidc_token"
+              ]
+            },
+            {
+              "name": "config",
+              "long": "config",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "global_profile",
+              "long": "global-profile",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "provider",
+            "refresh"
+          ],
+          "name": "refresh",
+          "aliases": null,
+          "children": [
+            {
+              "path": [
+                "provider",
+                "refresh",
+                "status"
+              ],
+              "name": "status",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "credential_key",
+                  "long": "credential-key",
+                  "type": "Option\u003cString\u003e"
+                }
+              ]
+            },
+            {
+              "path": [
+                "provider",
+                "refresh",
+                "configure"
+              ],
+              "name": "configure",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "credential_key",
+                  "long": "credential-key",
+                  "type": "String"
+                },
+                {
+                  "name": "strategy",
+                  "long": "strategy",
+                  "type": "CliProviderRefreshStrategy",
+                  "value_enum": true
+                },
+                {
+                  "name": "material",
+                  "long": "material",
+                  "type": "Vec\u003cString\u003e"
+                },
+                {
+                  "name": "secret_material_env",
+                  "long": "secret-material-env",
+                  "type": "Vec\u003cString\u003e"
+                },
+                {
+                  "name": "secret_material_keys",
+                  "long": "secret-material-key",
+                  "type": "Vec\u003cString\u003e"
+                },
+                {
+                  "name": "material_secrets",
+                  "long": "material-secret",
+                  "type": "Vec\u003cString\u003e"
+                },
+                {
+                  "name": "credential_expires_at",
+                  "long": "credential-expires-at",
+                  "type": "Option\u003ci64\u003e"
+                }
+              ]
+            },
+            {
+              "path": [
+                "provider",
+                "refresh",
+                "rotate"
+              ],
+              "name": "rotate",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "credential_key",
+                  "long": "credential-key",
+                  "type": "String"
+                }
+              ]
+            },
+            {
+              "path": [
+                "provider",
+                "refresh",
+                "delete"
+              ],
+              "name": "delete",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "credential_key",
+                  "long": "credential-key",
+                  "type": "String"
+                }
+              ]
+            },
+            {
+              "path": [
+                "provider",
+                "refresh",
+                "inline-secrets"
+              ],
+              "name": "inline-secrets",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "name",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "credential_key",
+                  "long": "credential-key",
+                  "type": "String"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": [
+            "provider",
+            "get"
+          ],
+          "name": "get",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ]
+        },
+        {
+          "path": [
+            "provider",
+            "list"
+          ],
+          "name": "list",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "page_size",
+              "long": "page-size",
+              "type": "i32",
+              "default": "100"
+            },
+            {
+              "name": "page_token",
+              "long": "page-token",
+              "type": "String"
+            },
+            {
+              "name": "label_selector",
+              "long": "label-selector",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "names",
+              "long": "names",
+              "type": "bool",
+              "conflicts_with": [
+                "output"
+              ]
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "conflicts_with": [
+                "names"
+              ],
+              "value_enum": true
+            },
+            {
+              "name": "all_workspaces",
+              "long": "all-workspaces",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "provider",
+            "list-profiles"
+          ],
+          "name": "list-profiles",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "provider",
+            "profile"
+          ],
+          "name": "profile",
+          "aliases": null,
+          "children": [
+            {
+              "path": [
+                "provider",
+                "profile",
+                "list"
+              ],
+              "name": "list",
+              "aliases": null,
+              "flags": [
+                {
+                  "name": "profile_type",
+                  "long": "type",
+                  "type": "Option\u003cProfileType\u003e",
+                  "value_enum": true
+                },
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Table",
+                  "value_enum": true
+                },
+                {
+                  "name": "global",
+                  "long": "global",
+                  "type": "bool"
+                }
+              ]
+            },
+            {
+              "path": [
+                "provider",
+                "profile",
+                "describe"
+              ],
+              "name": "describe",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "id",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Table",
+                  "value_enum": true
+                },
+                {
+                  "name": "global",
+                  "long": "global",
+                  "type": "bool"
+                }
+              ]
+            },
+            {
+              "path": [
+                "provider",
+                "profile",
+                "export"
+              ],
+              "name": "export",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "id",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Yaml",
+                  "value_enum": true
+                },
+                {
+                  "name": "global",
+                  "long": "global",
+                  "type": "bool"
+                }
+              ]
+            },
+            {
+              "path": [
+                "provider",
+                "profile",
+                "import"
+              ],
+              "name": "import",
+              "aliases": null,
+              "flags": [
+                {
+                  "name": "file",
+                  "long": "file",
+                  "short": "f",
+                  "type": "Option\u003cPathBuf\u003e"
+                },
+                {
+                  "name": "from",
+                  "long": "from",
+                  "type": "Option\u003cPathBuf\u003e"
+                },
+                {
+                  "name": "url",
+                  "long": "url",
+                  "type": "Option\u003cString\u003e"
+                },
+                {
+                  "name": "global",
+                  "long": "global",
+                  "type": "bool"
+                }
+              ]
+            },
+            {
+              "path": [
+                "provider",
+                "profile",
+                "update"
+              ],
+              "name": "update",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "id",
+                  "type": "String"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "file",
+                  "long": "file",
+                  "short": "f",
+                  "type": "PathBuf"
+                },
+                {
+                  "name": "global",
+                  "long": "global",
+                  "type": "bool"
+                }
+              ]
+            },
+            {
+              "path": [
+                "provider",
+                "profile",
+                "lint"
+              ],
+              "name": "lint",
+              "aliases": null,
+              "flags": [
+                {
+                  "name": "file",
+                  "long": "file",
+                  "short": "f",
+                  "type": "Option\u003cPathBuf\u003e"
+                },
+                {
+                  "name": "from",
+                  "long": "from",
+                  "type": "Option\u003cPathBuf\u003e"
+                },
+                {
+                  "name": "url",
+                  "long": "url",
+                  "type": "Option\u003cString\u003e"
+                },
+                {
+                  "name": "global",
+                  "long": "global",
+                  "type": "bool"
+                }
+              ]
+            },
+            {
+              "path": [
+                "provider",
+                "profile",
+                "delete"
+              ],
+              "name": "delete",
+              "aliases": null,
+              "positionals": [
+                {
+                  "name": "ids",
+                  "type": "Vec\u003cString\u003e",
+                  "required": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "global",
+                  "long": "global",
+                  "type": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": [
+            "provider",
+            "update"
+          ],
+          "name": "update",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "flags": [
+            {
+              "name": "from_existing",
+              "long": "from-existing",
+              "type": "bool",
+              "conflicts_with": [
+                "credentials",
+                "from_oidc_token"
+              ]
+            },
+            {
+              "name": "from_oidc_token",
+              "long": "from-oidc-token",
+              "type": "bool",
+              "conflicts_with": [
+                "from_existing"
+              ]
+            },
+            {
+              "name": "credentials",
+              "long": "credential",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "config",
+              "long": "config",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "credential_expires_at",
+              "long": "credential-expires-at",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "wait",
+              "long": "wait",
+              "type": "bool"
+            },
+            {
+              "name": "timeout",
+              "long": "timeout",
+              "type": "u64",
+              "default": "30"
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "provider",
+            "delete"
+          ],
+          "name": "delete",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "names",
+              "type": "Vec\u003cString\u003e",
+              "required": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "profile"
+      ],
+      "name": "profile",
+      "aliases": null,
+      "children": [
+        {
+          "path": [
+            "profile",
+            "list"
+          ],
+          "name": "list",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "profile_type",
+              "long": "type",
+              "type": "Option\u003cProfileType\u003e",
+              "value_enum": true
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "profile",
+            "describe"
+          ],
+          "name": "describe",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "flags": [
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "profile",
+            "export"
+          ],
+          "name": "export",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "flags": [
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Yaml",
+              "value_enum": true
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "profile",
+            "import"
+          ],
+          "name": "import",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "file",
+              "long": "file",
+              "short": "f",
+              "type": "Option\u003cPathBuf\u003e"
+            },
+            {
+              "name": "from",
+              "long": "from",
+              "type": "Option\u003cPathBuf\u003e"
+            },
+            {
+              "name": "url",
+              "long": "url",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "profile",
+            "update"
+          ],
+          "name": "update",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "flags": [
+            {
+              "name": "file",
+              "long": "file",
+              "short": "f",
+              "type": "PathBuf"
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "profile",
+            "lint"
+          ],
+          "name": "lint",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "file",
+              "long": "file",
+              "short": "f",
+              "type": "Option\u003cPathBuf\u003e"
+            },
+            {
+              "name": "from",
+              "long": "from",
+              "type": "Option\u003cPathBuf\u003e"
+            },
+            {
+              "name": "url",
+              "long": "url",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "path": [
+            "profile",
+            "delete"
+          ],
+          "name": "delete",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "ids",
+              "type": "Vec\u003cString\u003e",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "global",
+              "long": "global",
+              "type": "bool"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "workspace"
+      ],
+      "name": "workspace",
+      "aliases": [
+        "ws"
+      ],
+      "children": [
+        {
+          "path": [
+            "workspace",
+            "create"
+          ],
+          "name": "create",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "name",
+              "long": "name",
+              "type": "String"
+            },
+            {
+              "name": "labels",
+              "long": "label",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "workspace",
+            "get"
+          ],
+          "name": "get",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "flags": [
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "workspace",
+            "list"
+          ],
+          "name": "list",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "page_size",
+              "long": "page-size",
+              "type": "i32",
+              "default": "100"
+            },
+            {
+              "name": "page_token",
+              "long": "page-token",
+              "type": "String"
+            },
+            {
+              "name": "label_selector",
+              "long": "label-selector",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "workspace",
+            "delete"
+          ],
+          "name": "delete",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "names",
+              "type": "Vec\u003cString\u003e",
+              "required": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "workspace",
+            "member"
+          ],
+          "name": "member",
+          "aliases": null,
+          "children": [
+            {
+              "path": [
+                "workspace",
+                "member",
+                "add"
+              ],
+              "name": "add",
+              "aliases": null,
+              "flags": [
+                {
+                  "name": "workspace",
+                  "long": "workspace",
+                  "type": "String"
+                },
+                {
+                  "name": "subject",
+                  "long": "subject",
+                  "type": "String"
+                },
+                {
+                  "name": "role",
+                  "long": "role",
+                  "type": "String"
+                }
+              ]
+            },
+            {
+              "path": [
+                "workspace",
+                "member",
+                "remove"
+              ],
+              "name": "remove",
+              "aliases": null,
+              "flags": [
+                {
+                  "name": "workspace",
+                  "long": "workspace",
+                  "type": "String"
+                },
+                {
+                  "name": "subject",
+                  "long": "subject",
+                  "type": "String"
+                }
+              ]
+            },
+            {
+              "path": [
+                "workspace",
+                "member",
+                "list"
+              ],
+              "name": "list",
+              "aliases": null,
+              "flags": [
+                {
+                  "name": "workspace",
+                  "long": "workspace",
+                  "type": "String"
+                },
+                {
+                  "name": "page_size",
+                  "long": "page-size",
+                  "type": "i32",
+                  "default": "100"
+                },
+                {
+                  "name": "page_token",
+                  "long": "page-token",
+                  "type": "String"
+                },
+                {
+                  "name": "output",
+                  "long": "output",
+                  "short": "o",
+                  "type": "OutputFormat",
+                  "default": "OutputFormat::Table",
+                  "value_enum": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "secret"
+      ],
+      "name": "secret",
+      "aliases": null,
+      "children": [
+        {
+          "path": [
+            "secret",
+            "create"
+          ],
+          "name": "create",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "flags": [
+            {
+              "name": "value_env",
+              "long": "value-env",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "value_file",
+              "long": "value-file",
+              "type": "Option\u003cPathBuf\u003e"
+            },
+            {
+              "name": "allowed_endpoints",
+              "long": "allowed-endpoint",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "description",
+              "long": "description",
+              "type": "String"
+            },
+            {
+              "name": "labels",
+              "long": "label",
+              "type": "Vec\u003cString\u003e"
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "secret",
+            "update"
+          ],
+          "name": "update",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "flags": [
+            {
+              "name": "value_env",
+              "long": "value-env",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "value_file",
+              "long": "value-file",
+              "type": "Option\u003cPathBuf\u003e"
+            },
+            {
+              "name": "description",
+              "long": "description",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "labels",
+              "long": "label",
+              "type": "Option\u003cVec\u003cString\u003e\u003e"
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "secret",
+            "get"
+          ],
+          "name": "get",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "flags": [
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "secret",
+            "list"
+          ],
+          "name": "list",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "page_size",
+              "long": "page-size",
+              "type": "i32",
+              "default": "100"
+            },
+            {
+              "name": "page_token",
+              "long": "page-token",
+              "type": "String"
+            },
+            {
+              "name": "label_selector",
+              "long": "label-selector",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "secret",
+            "delete"
+          ],
+          "name": "delete",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "names",
+              "type": "Vec\u003cString\u003e",
+              "required": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "gateway"
+      ],
+      "name": "gateway",
+      "aliases": [
+        "gw"
+      ],
+      "children": [
+        {
+          "path": [
+            "gateway",
+            "add"
+          ],
+          "name": "add",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "endpoint",
+              "type": "String"
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "long": "name",
+              "type": "Option\u003cString\u003e"
+            },
+            {
+              "name": "remote",
+              "long": "remote",
+              "type": "Option\u003cString\u003e",
+              "conflicts_with": [
+                "local"
+              ]
+            },
+            {
+              "name": "local",
+              "long": "local",
+              "type": "bool",
+              "conflicts_with": [
+                "remote"
+              ]
+            },
+            {
+              "name": "oidc_issuer",
+              "long": "oidc-issuer",
+              "type": "Option\u003cString\u003e",
+              "conflicts_with": [
+                "remote"
+              ]
+            },
+            {
+              "name": "oidc_client_id",
+              "long": "oidc-client-id",
+              "type": "String",
+              "default": "openshell-cli",
+              "requires": [
+                "oidc_issuer"
+              ]
+            },
+            {
+              "name": "oidc_audience",
+              "long": "oidc-audience",
+              "type": "Option\u003cString\u003e",
+              "requires": [
+                "oidc_issuer"
+              ]
+            },
+            {
+              "name": "oidc_scopes",
+              "long": "oidc-scopes",
+              "type": "Option\u003cString\u003e",
+              "requires": [
+                "oidc_issuer"
+              ]
+            }
+          ]
+        },
+        {
+          "path": [
+            "gateway",
+            "remove"
+          ],
+          "name": "remove",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "gateway",
+            "login"
+          ],
+          "name": "login",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "gateway",
+            "logout"
+          ],
+          "name": "logout",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "gateway",
+            "select"
+          ],
+          "name": "select",
+          "aliases": null,
+          "positionals": [
+            {
+              "name": "name",
+              "type": "Option\u003cString\u003e"
+            }
+          ]
+        },
+        {
+          "path": [
+            "gateway",
+            "info"
+          ],
+          "name": "info",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        },
+        {
+          "path": [
+            "gateway",
+            "list"
+          ],
+          "name": "list",
+          "aliases": null,
+          "flags": [
+            {
+              "name": "output",
+              "long": "output",
+              "short": "o",
+              "type": "OutputFormat",
+              "default": "OutputFormat::Table",
+              "value_enum": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": [
+        "status"
+      ],
+      "name": "status",
+      "aliases": null,
+      "flags": [
+        {
+          "name": "output",
+          "long": "output",
+          "short": "o",
+          "type": "OutputFormat",
+          "default": "OutputFormat::Table",
+          "value_enum": true
+        }
+      ]
+    },
+    {
+      "path": [
+        "whoami"
+      ],
+      "name": "whoami",
+      "aliases": null,
+      "flags": [
+        {
+          "name": "output",
+          "long": "output",
+          "short": "o",
+          "type": "OutputFormat",
+          "default": "OutputFormat::Table",
+          "value_enum": true
+        }
+      ]
+    },
+    {
+      "path": [
+        "doctor"
+      ],
+      "name": "doctor",
+      "aliases": [
+        "dr"
+      ],
+      "hidden": true,
+      "children": [
+        {
+          "path": [
+            "doctor",
+            "check"
+          ],
+          "name": "check",
+          "aliases": null
+        }
+      ]
+    },
+    {
+      "path": [
+        "term"
+      ],
+      "name": "term",
+      "aliases": null,
+      "flags": [
+        {
+          "name": "theme",
+          "long": "theme",
+          "type": "openshell_tui::ThemeMode",
+          "default": "auto",
+          "env": "OPENSHELL_THEME"
+        }
+      ]
+    },
+    {
+      "path": [
+        "completions"
+      ],
+      "name": "completions",
+      "aliases": null,
+      "positionals": [
+        {
+          "name": "shell",
+          "type": "CompletionShell"
+        }
+      ]
+    },
+    {
+      "path": [
+        "ssh-proxy"
+      ],
+      "name": "ssh-proxy",
+      "aliases": null,
+      "hidden": true,
+      "flags": [
+        {
+          "name": "gateway",
+          "long": "gateway",
+          "short": "g",
+          "type": "Option\u003cString\u003e"
+        },
+        {
+          "name": "sandbox",
+          "long": "sandbox",
+          "type": "Option\u003cString\u003e"
+        },
+        {
+          "name": "token",
+          "long": "token",
+          "type": "Option\u003cString\u003e"
+        },
+        {
+          "name": "server",
+          "long": "server",
+          "type": "Option\u003cString\u003e"
+        },
+        {
+          "name": "gateway_name",
+          "long": "gateway-name",
+          "type": "Option\u003cString\u003e"
+        },
+        {
+          "name": "name",
+          "long": "name",
+          "type": "Option\u003cString\u003e"
+        }
+      ]
+    }
+  ]
+}
