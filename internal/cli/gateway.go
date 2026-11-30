@@ -27,6 +27,7 @@ func newGatewayCommand() *cobra.Command {
 		newGatewayRemoveCommand(),
 		newGatewayLogoutCommand(),
 		newGatewayLoginCommand(),
+		newGatewayInfoCommand(),
 	)
 	return g
 }

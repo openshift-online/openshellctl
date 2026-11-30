@@ -143,6 +143,8 @@ func NewRootCommand() *cobra.Command {
 		newSecretCommand(),
 		newServiceCommand(),
 		newForwardCommand(),
+		newStatusCommand(),
+		newCompletionsCommand(),
 	)
 
 	return root

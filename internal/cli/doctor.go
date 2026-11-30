@@ -89,6 +89,7 @@ func newDoctorCommand() *cobra.Command {
 	c.Flags().StringVarP(&outputFormat, "output", "o", "table", "output format: table|json|yaml")
 	c.Flags().StringSliceVar(&providerFlag, "provider", nil, "provider name/type to check exists on the gateway (repeatable)")
 	c.Flags().StringVarP(&manifestFile, "file", "f", "", "manifest file to read providerRefs from, when --provider is not given (- for stdin)")
+	c.AddCommand(newDoctorCheckCommand())
 	return c
 }
 

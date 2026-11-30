@@ -167,7 +167,7 @@ var upstreamCommandClassifications = map[string]commandClassification{
 	"gateway/login":  {Status: "implemented"},
 	"gateway/logout": {Status: "implemented"},
 	"gateway/select": {Status: "implemented"},
-	"gateway/info":   {Status: "unimplemented", CardID: "MCS-1710"},
+	"gateway/info":   {Status: "implemented"},
 	"gateway/list":   {Status: "implemented"},
 
 	// Forward commands
@@ -183,10 +183,10 @@ var upstreamCommandClassifications = map[string]commandClassification{
 	"service/delete": {Status: "implemented"},
 
 	// Top-level leaf commands
-	"status":      {Status: "unimplemented", CardID: "MCS-1711"},
-	"whoami":      {Status: "implemented"},
-	"doctor/check": {Status: "unimplemented", CardID: "MCS-1712"},
-	"completions": {Status: "unimplemented", CardID: "MCS-1713"},
+	"status":       {Status: "implemented"},
+	"whoami":       {Status: "implemented"},
+	"doctor/check": {Status: "implemented"},
+	"completions":  {Status: "implemented"},
 	// Excluded commands
 	"term":      {Status: "excluded", DecisionID: "D2"},
 	"ssh-proxy": {Status: "implemented"},
