@@ -1,0 +1,26 @@
+{
+  "annotations": {},
+  "created_at": "2026-11-15 10:30:00",
+  "current_policy_version": 0,
+  "id": "sb-abc123",
+  "labels": {
+    "env": "development"
+  },
+  "name": "dev-workspace",
+  "phase": "Ready",
+  "resource_version": 0,
+  "workspace": "default"
+}
+{
+  "annotations": {},
+  "created_at": "2026-11-15 11:30:00",
+  "current_policy_version": 0,
+  "id": "sb-def456",
+  "labels": {
+    "env": "ci"
+  },
+  "name": "build-runner",
+  "phase": "Stopped",
+  "resource_version": 0,
+  "workspace": "default"
+}
