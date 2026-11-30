@@ -3,7 +3,7 @@ package cli
 import (
 	"fmt"
 
-	oidc "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/oidc"
+	oidc "github.com/ai-openshell/sdk-go/openshell/v1/oidc"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 

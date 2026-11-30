@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 )
 
 func prov(name, typ string) *types.Provider {

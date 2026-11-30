@@ -5,7 +5,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 	"golang.org/x/term"
 )
 

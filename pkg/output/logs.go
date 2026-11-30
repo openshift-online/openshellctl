@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 )
 
 // FormatLogLine renders a log line: "[<secs>.<millis:03>] [<source:<7>]

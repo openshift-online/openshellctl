@@ -15,7 +15,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 
 	"github.com/openshift-online/openshellctl/pkg/api/v1alpha1"
 	"github.com/openshift-online/openshellctl/pkg/gateway"

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 	"sigs.k8s.io/yaml"
 )
 

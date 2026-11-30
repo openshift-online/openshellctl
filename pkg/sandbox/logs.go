@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
-	pb "github.com/NVIDIA/OpenShell/sdk/go/proto/openshellv1"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
+	pb "github.com/ai-openshell/sdk-go/proto/openshellv1"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/openshift-online/openshellctl/pkg/gateway"

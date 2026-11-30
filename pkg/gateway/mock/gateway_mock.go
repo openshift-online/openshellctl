@@ -14,9 +14,9 @@ import (
 	io "io"
 	reflect "reflect"
 
-	v1 "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1"
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
-	openshellv1 "github.com/NVIDIA/OpenShell/sdk/go/proto/openshellv1"
+	v1 "github.com/ai-openshell/sdk-go/openshell/v1"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
+	openshellv1 "github.com/ai-openshell/sdk-go/proto/openshellv1"
 	gateway "github.com/openshift-online/openshellctl/pkg/gateway"
 	gomock "go.uber.org/mock/gomock"
 )

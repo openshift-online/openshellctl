@@ -3,7 +3,7 @@ package sandbox
 import (
 	"encoding/json"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 )
 
 // DefaultCommand is the sandbox default command when none is given.
