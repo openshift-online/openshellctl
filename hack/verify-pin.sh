@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# verify-pin.sh — assert that hack/openshell-pin, the upstream tag's commit, and
-# the SDK pseudo-version in go.mod all agree. Fails loudly on drift (spec §4).
+# verify-pin.sh — assert that hack/openshell-pin, the upstream tag's commit,
+# the SDK tag in go.mod, and the compiled-in default all agree. The pin file
+# now carries two lines:
+#   <openshell-tag> <openshell-commit>
+#   sdk-go <sdk-tag> <sdk-commit>
+# Fails loudly on drift (spec §4).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,13 +16,26 @@ if [[ ! -f "${pin_file}" ]]; then
   exit 1
 fi
 
-read -r pin_tag pin_commit < "${pin_file}"
+# --- Line 1: OpenShell tag + commit ---
+read -r pin_tag pin_commit < <(head -1 "${pin_file}")
 if [[ -z "${pin_tag}" || -z "${pin_commit}" ]]; then
-  echo "verify-pin: hack/openshell-pin must contain '<tag> <commit>'" >&2
+  echo "verify-pin: hack/openshell-pin line 1 must contain '<tag> <commit>'" >&2
   exit 1
 fi
 
-echo "verify-pin: pinned to ${pin_tag} (${pin_commit})"
+echo "verify-pin: OpenShell pinned to ${pin_tag} (${pin_commit})"
+
+# --- Line 2: sdk-go tag + commit ---
+sdk_line="$(sed -n '2p' "${pin_file}")"
+sdk_prefix="" sdk_tag="" sdk_commit=""
+if [[ -n "${sdk_line}" ]]; then
+  read -r sdk_prefix sdk_tag sdk_commit <<< "${sdk_line}"
+  if [[ "${sdk_prefix}" != "sdk-go" || -z "${sdk_tag}" || -z "${sdk_commit}" ]]; then
+    echo "verify-pin: hack/openshell-pin line 2 must be 'sdk-go <tag> <commit>'" >&2
+    exit 1
+  fi
+  echo "verify-pin: sdk-go pinned to ${sdk_tag} (${sdk_commit})"
+fi
 
 # 0. The compiled-in default pin must match the pin file.
 version_go="${repo_root}/internal/version/version.go"
@@ -29,40 +46,60 @@ if ! grep -q "defaultOpenShellPin = \"${pin_tag}\"" "${version_go}"; then
 fi
 echo "verify-pin: source default pin matches ${pin_tag} — OK"
 
-# 1. When the SDK is a dependency, its go.mod pseudo-version must embed the
-#    pinned commit's short hash. The SDK enters go.mod once the first package
-#    imports it; until then this cross-check is skipped (the pin file remains the
-#    single source of truth for the `version` command and the image build).
-short_commit="${pin_commit:0:12}"
-if grep -q "NVIDIA/OpenShell/sdk/go" "${go_mod}"; then
-  if ! grep -q "NVIDIA/OpenShell/sdk/go .*${short_commit}" "${go_mod}"; then
-    echo "verify-pin: go.mod SDK pseudo-version does not embed commit ${short_commit}" >&2
-    grep "NVIDIA/OpenShell/sdk/go" "${go_mod}" >&2 || true
-    exit 1
+# 1. Verify go.mod SDK dependency matches the sdk-go pin.
+if [[ -n "${sdk_tag}" ]]; then
+  if grep -q "ai-openshell/sdk-go" "${go_mod}"; then
+    if ! grep -q "ai-openshell/sdk-go ${sdk_tag}" "${go_mod}"; then
+      echo "verify-pin: go.mod SDK version does not match pinned sdk-go tag ${sdk_tag}" >&2
+      grep "ai-openshell/sdk-go" "${go_mod}" >&2 || true
+      exit 1
+    fi
+    echo "verify-pin: go.mod SDK version matches ${sdk_tag} — OK"
+  else
+    echo "verify-pin: SDK not yet a go.mod dependency — skipping SDK version cross-check"
   fi
-  echo "verify-pin: go.mod pseudo-version embeds ${short_commit} — OK"
-else
-  echo "verify-pin: SDK not yet a go.mod dependency — skipping pseudo-version cross-check"
 fi
 
-# 2. When network is available, confirm the tag still resolves to the pinned commit.
+# Legacy check: fail if old module path still referenced.
+if grep -q "NVIDIA/OpenShell/sdk/go" "${go_mod}"; then
+  echo "verify-pin: go.mod still references old SDK path github.com/NVIDIA/OpenShell/sdk/go" >&2
+  exit 1
+fi
+
+# 2. When network is available, confirm the OpenShell tag still resolves to the pinned commit.
 if [[ "${VERIFY_PIN_OFFLINE:-0}" != "1" ]]; then
-  remote_commit="$(git ls-remote https://github.com/NVIDIA/OpenShell "refs/tags/${pin_tag}^{}" 2>/dev/null | awk '{print $1}' || true)"
+  remote_commit="$(git ls-remote https://github.com/ai-openshell/openshell "refs/tags/${pin_tag}^{}" 2>/dev/null | awk '{print $1}' || true)"
   if [[ -z "${remote_commit}" ]]; then
-    # Fall back to the lightweight (non-annotated) ref.
-    remote_commit="$(git ls-remote https://github.com/NVIDIA/OpenShell "refs/tags/${pin_tag}" 2>/dev/null | awk '{print $1}' || true)"
+    remote_commit="$(git ls-remote https://github.com/ai-openshell/openshell "refs/tags/${pin_tag}" 2>/dev/null | awk '{print $1}' || true)"
   fi
   if [[ -z "${remote_commit}" ]]; then
-    echo "verify-pin: could not reach upstream to confirm the tag (set VERIFY_PIN_OFFLINE=1 to skip)" >&2
+    echo "verify-pin: could not reach upstream to confirm the OpenShell tag (set VERIFY_PIN_OFFLINE=1 to skip)" >&2
     exit 1
   fi
   if [[ "${remote_commit}" != "${pin_commit}" ]]; then
     echo "verify-pin: tag ${pin_tag} now points at ${remote_commit}, not ${pin_commit}" >&2
     exit 1
   fi
-  echo "verify-pin: upstream tag ${pin_tag} still resolves to ${pin_commit} — OK"
+  echo "verify-pin: upstream OpenShell tag ${pin_tag} still resolves to ${pin_commit} — OK"
+
+  # 2b. Verify sdk-go tag resolves to the pinned commit.
+  if [[ -n "${sdk_tag}" && -n "${sdk_commit}" ]]; then
+    sdk_remote="$(git ls-remote https://github.com/ai-openshell/sdk-go "refs/tags/${sdk_tag}^{}" 2>/dev/null | awk '{print $1}' || true)"
+    if [[ -z "${sdk_remote}" ]]; then
+      sdk_remote="$(git ls-remote https://github.com/ai-openshell/sdk-go "refs/tags/${sdk_tag}" 2>/dev/null | awk '{print $1}' || true)"
+    fi
+    if [[ -z "${sdk_remote}" ]]; then
+      echo "verify-pin: could not reach sdk-go to confirm tag (set VERIFY_PIN_OFFLINE=1 to skip)" >&2
+      exit 1
+    fi
+    if [[ "${sdk_remote}" != "${sdk_commit}" ]]; then
+      echo "verify-pin: sdk-go tag ${sdk_tag} now points at ${sdk_remote}, not ${sdk_commit}" >&2
+      exit 1
+    fi
+    echo "verify-pin: sdk-go tag ${sdk_tag} still resolves to ${sdk_commit} — OK"
+  fi
 else
-  echo "verify-pin: VERIFY_PIN_OFFLINE=1 set — skipping upstream tag check"
+  echo "verify-pin: VERIFY_PIN_OFFLINE=1 set — skipping upstream tag checks"
 fi
 
 echo "verify-pin: OK"

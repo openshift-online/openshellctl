@@ -5,7 +5,7 @@ FROM registry.access.redhat.com/ubi9/go-toolset:1.26 AS builder
 
 ARG VERSION=dev
 ARG COMMIT=none
-ARG OPENSHELL_PIN=v0.0.116
+ARG OPENSHELL_PIN=v0.1.10
 
 WORKDIR /opt/app-root/src
 
