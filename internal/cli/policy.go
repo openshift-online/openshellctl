@@ -15,7 +15,14 @@ func newPolicyCommand() *cobra.Command {
 		Aliases: []string{"pol"},
 		Short:   "Work with sandbox policies",
 	}
-	p.AddCommand(newPolicyLintCommand())
+	p.AddCommand(
+		newPolicyLintCommand(),
+		newPolicyGetCommand(),
+		newPolicyListCommand(),
+		newPolicySetCommand(),
+		newPolicyDeleteCommand(),
+		newPolicyUpdateCommand(),
+	)
 	return p
 }
 

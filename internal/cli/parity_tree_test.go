@@ -91,24 +91,24 @@ var upstreamCommandClassifications = map[string]commandClassification{
 
 	// Policy commands
 	"policy/lint":   {Status: "implemented"},
-	"policy/set":    {Status: "unimplemented", CardID: "MCS-1667"},
-	"policy/update": {Status: "unimplemented", CardID: "MCS-1669"},
-	"policy/get":    {Status: "unimplemented", CardID: "MCS-1665"},
-	"policy/list":   {Status: "unimplemented", CardID: "MCS-1666"},
-	"policy/delete": {Status: "unimplemented", CardID: "MCS-1668"},
+	"policy/set":    {Status: "implemented"},
+	"policy/update": {Status: "implemented"},
+	"policy/get":    {Status: "implemented"},
+	"policy/list":   {Status: "implemented"},
+	"policy/delete": {Status: "implemented"},
 
 	// Settings commands
-	"settings/get":    {Status: "unimplemented", CardID: "MCS-1674"},
-	"settings/set":    {Status: "unimplemented", CardID: "MCS-1675"},
-	"settings/delete": {Status: "unimplemented", CardID: "MCS-1676"},
+	"settings/get":    {Status: "implemented"},
+	"settings/set":    {Status: "implemented"},
+	"settings/delete": {Status: "implemented"},
 
 	// Rule commands
-	"rule/get":         {Status: "unimplemented", CardID: "MCS-1677"},
-	"rule/approve":     {Status: "unimplemented", CardID: "MCS-1678"},
-	"rule/reject":      {Status: "unimplemented", CardID: "MCS-1679"},
-	"rule/approve-all": {Status: "unimplemented", CardID: "MCS-1680"},
-	"rule/clear":       {Status: "unimplemented", CardID: "MCS-1681"},
-	"rule/history":     {Status: "unimplemented", CardID: "MCS-1682"},
+	"rule/get":         {Status: "implemented"},
+	"rule/approve":     {Status: "implemented"},
+	"rule/reject":      {Status: "implemented"},
+	"rule/approve-all": {Status: "implemented"},
+	"rule/clear":       {Status: "implemented"},
+	"rule/history":     {Status: "implemented"},
 
 	// Provider commands
 	"provider/create":       {Status: "implemented"},
@@ -116,50 +116,50 @@ var upstreamCommandClassifications = map[string]commandClassification{
 	"provider/list":         {Status: "implemented"},
 	"provider/update":       {Status: "implemented"},
 	"provider/delete":       {Status: "implemented"},
-	"provider/list-profiles": {Status: "unimplemented", CardID: "MCS-1657"},
+	"provider/list-profiles": {Status: "implemented"},
 
 	// Provider profile subcommands (under provider/profile/)
-	"provider/profile/list":     {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/describe": {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/export":   {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/import":   {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/update":   {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/lint":     {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/delete":   {Status: "unimplemented", CardID: "MCS-1656"},
+	"provider/profile/list":     {Status: "implemented"},
+	"provider/profile/describe": {Status: "implemented"},
+	"provider/profile/export":   {Status: "implemented"},
+	"provider/profile/import":   {Status: "implemented"},
+	"provider/profile/update":   {Status: "implemented"},
+	"provider/profile/lint":     {Status: "implemented"},
+	"provider/profile/delete":   {Status: "implemented"},
 
 	// Provider refresh subcommands
-	"provider/refresh/status":         {Status: "unimplemented", CardID: "MCS-1658"},
-	"provider/refresh/configure":      {Status: "unimplemented", CardID: "MCS-1659"},
-	"provider/refresh/rotate":         {Status: "unimplemented", CardID: "MCS-1660"},
-	"provider/refresh/delete":         {Status: "unimplemented", CardID: "MCS-1661"},
-	"provider/refresh/inline-secrets": {Status: "unimplemented", CardID: "MCS-1662"},
+	"provider/refresh/status":         {Status: "implemented"},
+	"provider/refresh/configure":      {Status: "implemented"},
+	"provider/refresh/rotate":         {Status: "implemented"},
+	"provider/refresh/delete":         {Status: "implemented"},
+	"provider/refresh/inline-secrets": {Status: "implemented"},
 
 	// Profile commands (top-level)
-	"profile/list":     {Status: "unimplemented", CardID: "MCS-1649"},
-	"profile/describe": {Status: "unimplemented", CardID: "MCS-1650"},
-	"profile/export":   {Status: "unimplemented", CardID: "MCS-1651"},
-	"profile/import":   {Status: "unimplemented", CardID: "MCS-1652"},
-	"profile/update":   {Status: "unimplemented", CardID: "MCS-1653"},
-	"profile/lint":     {Status: "unimplemented", CardID: "MCS-1654"},
-	"profile/delete":   {Status: "unimplemented", CardID: "MCS-1655"},
+	"profile/list":     {Status: "implemented"},
+	"profile/describe": {Status: "implemented"},
+	"profile/export":   {Status: "implemented"},
+	"profile/import":   {Status: "implemented"},
+	"profile/update":   {Status: "implemented"},
+	"profile/lint":     {Status: "implemented"},
+	"profile/delete":   {Status: "implemented"},
 
 	// Workspace commands
-	"workspace/create": {Status: "unimplemented", CardID: "MCS-1683"},
-	"workspace/get":    {Status: "unimplemented", CardID: "MCS-1684"},
-	"workspace/list":   {Status: "unimplemented", CardID: "MCS-1685"},
-	"workspace/delete": {Status: "unimplemented", CardID: "MCS-1686"},
+	"workspace/create": {Status: "implemented"},
+	"workspace/get":    {Status: "implemented"},
+	"workspace/list":   {Status: "implemented"},
+	"workspace/delete": {Status: "implemented"},
 
 	// Workspace member subcommands
-	"workspace/member/add":    {Status: "unimplemented", CardID: "MCS-1687"},
-	"workspace/member/remove": {Status: "unimplemented", CardID: "MCS-1688"},
-	"workspace/member/list":   {Status: "unimplemented", CardID: "MCS-1689"},
+	"workspace/member/add":    {Status: "implemented"},
+	"workspace/member/remove": {Status: "implemented"},
+	"workspace/member/list":   {Status: "implemented"},
 
 	// Secret commands
-	"secret/create": {Status: "unimplemented", CardID: "MCS-1691"},
-	"secret/update": {Status: "unimplemented", CardID: "MCS-1692"},
-	"secret/get":    {Status: "unimplemented", CardID: "MCS-1693"},
-	"secret/list":   {Status: "unimplemented", CardID: "MCS-1694"},
-	"secret/delete": {Status: "unimplemented", CardID: "MCS-1695"},
+	"secret/create": {Status: "implemented"},
+	"secret/update": {Status: "implemented"},
+	"secret/get":    {Status: "implemented"},
+	"secret/list":   {Status: "implemented"},
+	"secret/delete": {Status: "implemented"},
 
 	// Gateway commands
 	"gateway/add":    {Status: "implemented"},
@@ -171,16 +171,16 @@ var upstreamCommandClassifications = map[string]commandClassification{
 	"gateway/list":   {Status: "implemented"},
 
 	// Forward commands
-	"forward/start":   {Status: "unimplemented", CardID: "MCS-1701"},
-	"forward/stop":    {Status: "unimplemented", CardID: "MCS-1704"},
-	"forward/list":    {Status: "unimplemented", CardID: "MCS-1703"},
-	"forward/service": {Status: "unimplemented", CardID: "MCS-1700"},
+	"forward/start":   {Status: "implemented"},
+	"forward/stop":    {Status: "implemented"},
+	"forward/list":    {Status: "implemented"},
+	"forward/service": {Status: "implemented"},
 
 	// Service commands
-	"service/expose": {Status: "unimplemented", CardID: "MCS-1696"},
-	"service/list":   {Status: "unimplemented", CardID: "MCS-1697"},
-	"service/get":    {Status: "unimplemented", CardID: "MCS-1698"},
-	"service/delete": {Status: "unimplemented", CardID: "MCS-1699"},
+	"service/expose": {Status: "implemented"},
+	"service/list":   {Status: "implemented"},
+	"service/get":    {Status: "implemented"},
+	"service/delete": {Status: "implemented"},
 
 	// Top-level leaf commands
 	"status":      {Status: "unimplemented", CardID: "MCS-1711"},

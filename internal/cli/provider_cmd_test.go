@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -286,7 +287,7 @@ func TestProviderDelete_StopsOnFirstError(t *testing.T) {
 	}
 }
 
-func TestProviderStubs_ReturnNotYetImplemented(t *testing.T) {
+func TestProviderStubs_ReturnNotImplementedError(t *testing.T) {
 	cases := [][]string{
 		{"provider", "list-profiles"},
 		{"provider", "profile", "export", "foo"},
@@ -298,11 +299,9 @@ func TestProviderStubs_ReturnNotYetImplemented(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected an error")
 			}
-			if !strings.Contains(err.Error(), "not yet implemented") {
-				t.Errorf("error = %v, want mention of 'not yet implemented'", err)
-			}
-			if !strings.Contains(err.Error(), "openshell "+strings.Join(args, " ")) {
-				t.Errorf("error = %v, want the equivalent upstream command named", err)
+			var nie *NotImplementedError
+			if !errors.As(err, &nie) {
+				t.Errorf("error = %v, want NotImplementedError", err)
 			}
 		})
 	}

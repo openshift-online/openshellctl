@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"strings"
 
 	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 	"github.com/spf13/cobra"
@@ -25,9 +24,9 @@ func newProviderCommand() *cobra.Command {
 		newProviderListCommand(),
 		newProviderUpdateCommand(),
 		newProviderDeleteCommand(),
-		newProviderNotImplementedCommand("list-profiles"),
-		newProviderNotImplementedCommand("profile"),
-		newProviderNotImplementedCommand("refresh"),
+		newProviderListProfilesCommand(),
+		newProviderProfileCommand(),
+		newProviderRefreshCommand(),
 	)
 	return p
 }
@@ -111,20 +110,3 @@ func newProviderDeleteCommand() *cobra.Command {
 	}
 }
 
-// newProviderNotImplementedCommand builds a stub for an upstream `provider`
-// subtree openshellctl doesn't implement natively yet (list-profiles,
-// profile, refresh). It accepts any args so a fully-formed upstream
-// invocation (e.g. `provider profile export foo`) reaches the message
-// instead of failing on cobra's own "unknown command" first.
-func newProviderNotImplementedCommand(name string) *cobra.Command {
-	return &cobra.Command{
-		Use:                name,
-		Short:              "Not yet implemented in openshellctl",
-		Args:               cobra.ArbitraryArgs,
-		DisableFlagParsing: true,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			upstream := strings.TrimSpace("provider " + name + " " + strings.Join(args, " "))
-			return fmt.Errorf("provider %s is not yet implemented in openshellctl; run `openshell %s` directly", name, upstream)
-		},
-	}
-}

@@ -136,6 +136,13 @@ func NewRootCommand() *cobra.Command {
 		newProviderCommand(),
 		newUpdateCommand(),
 		newSSHProxyCommand(),
+		newProfileCommand(),
+		newSettingsCommand(),
+		newRuleCommand(),
+		newWorkspaceCommand(),
+		newSecretCommand(),
+		newServiceCommand(),
+		newForwardCommand(),
 	)
 
 	return root
