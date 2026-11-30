@@ -52,11 +52,23 @@ func TestResolveImage(t *testing.T) {
 			t.Fatalf("err = %v, want ErrNoDockerfile", err)
 		}
 	})
+	t.Run("tar file → remote gateway error", func(t *testing.T) {
+		for _, name := range []string{"rootfs.tar", "rootfs.tar.gz", "rootfs.tgz"} {
+			_, err := ResolveImage("./"+name, "", mkStat(map[string]bool{"./"+name: false}))
+			var e *ErrLocalTarRemoteGateway
+			if !errors.As(err, &e) {
+				t.Fatalf("ResolveImage(%q) err = %v, want ErrLocalTarRemoteGateway", name, err)
+			}
+		}
+	})
 	t.Run("local path missing", func(t *testing.T) {
 		_, err := ResolveImage("./nope", "", mkStat(nil))
 		var e *ErrLocalPathMissing
 		if !errors.As(err, &e) {
 			t.Fatalf("err = %v, want ErrLocalPathMissing", err)
+		}
+		if !strings.Contains(err.Error(), "local --from path does not exist") {
+			t.Errorf("error message = %q, want upstream-verbatim format", err.Error())
 		}
 	})
 	t.Run("verbatim image ref", func(t *testing.T) {

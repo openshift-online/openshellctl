@@ -29,7 +29,17 @@ func (e *ErrNoDockerfile) Error() string { return "No Dockerfile found" }
 type ErrLocalPathMissing struct{ Path string }
 
 func (e *ErrLocalPathMissing) Error() string {
-	return "local path does not exist: " + e.Path
+	return "local --from path does not exist: " + e.Path
+}
+
+// ErrLocalTarRemoteGateway reports a tar --from on a remote gateway.
+type ErrLocalTarRemoteGateway struct {
+	Path    string
+	Gateway string
+}
+
+func (e *ErrLocalTarRemoteGateway) Error() string {
+	return "local rootfs tar sources are only supported for local gateways; gateway '" + e.Gateway + "' is remote"
 }
 
 // ResolveImage maps a --from value to an image reference, mirroring run.rs
@@ -56,10 +66,13 @@ func ResolveImage(from, registry string, stat func(string) (fs.FileInfo, error))
 			}
 			return "", &ErrNoDockerfile{Path: from}
 		}
+		if looksLikeTar(baseName(from)) {
+			return "", &ErrLocalTarRemoteGateway{Path: from, Gateway: ""}
+		}
 		if looksLikeDockerfile(baseName(from)) {
 			return "", &ErrLocalBuildUnsupported{Path: from}
 		}
-		// A stat-able regular file that is not a Dockerfile is treated as a
+		// A stat-able regular file that is not a Dockerfile or tar is treated as a
 		// local path that cannot be an image (fall through to path handling).
 	}
 
@@ -72,6 +85,11 @@ func ResolveImage(from, registry string, stat func(string) (fs.FileInfo, error))
 	}
 
 	return registry + "/" + from + ":latest", nil
+}
+
+func looksLikeTar(base string) bool {
+	lb := strings.ToLower(base)
+	return strings.HasSuffix(lb, ".tar") || strings.HasSuffix(lb, ".tar.gz") || strings.HasSuffix(lb, ".tgz")
 }
 
 func looksLikeDockerfile(base string) bool {

@@ -38,6 +38,11 @@ func newSandboxCreateCommand() *cobra.Command {
 		providers        []string
 		labels           []string
 		envs             []string
+		annotations      []string
+		envFroms         []string
+		restartPolicy    string
+		templateName     string
+		timeout          uint32
 		approvalMode     string
 		format           string
 		editor           string
@@ -292,6 +297,11 @@ func newSandboxCreateCommand() *cobra.Command {
 	f.StringArrayVar(&paramFiles, "param-file", nil, "file of KEY=VALUE template parameters, one per line, '#' comments allowed (repeatable)")
 	f.BoolVar(&printParameters, "parameters", false, "print the -f manifest's ${KEY} parameter names, one per line, and exit without creating anything")
 	f.BoolVar(&ignoreUnknown, "ignore-unknown-parameters", false, "do not error when --param/--param-file supplies a key the manifest does not reference")
+	f.StringVar(&templateName, "template", "", "create sandbox from a named template")
+	f.StringArrayVar(&annotations, "annotation", nil, "annotation key=value (repeatable)")
+	f.StringArrayVar(&envFroms, "env-from", nil, "env source reference (repeatable)")
+	f.StringVar(&restartPolicy, "restart-policy", "", "restart policy for the sandbox process")
+	f.Uint32Var(&timeout, "timeout", 0, "sandbox timeout in seconds (env OPENSHELL_SANDBOX_TIMEOUT)")
 	return c
 }
 

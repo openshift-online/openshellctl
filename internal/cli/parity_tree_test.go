@@ -71,20 +71,20 @@ var upstreamCommandClassifications = map[string]commandClassification{
 	"sandbox/upload":     {Status: "implemented"},
 	"sandbox/download":   {Status: "implemented"},
 	"sandbox/ssh-config": {Status: "implemented"},
-	"sandbox/suspend":    {Status: "unimplemented", CardID: "MCS-1637"},
-	"sandbox/resume":     {Status: "unimplemented", CardID: "MCS-1638"},
+	"sandbox/suspend":    {Status: "implemented"},
+	"sandbox/resume":     {Status: "implemented"},
 
 	// Sandbox provider subcommands
 	"sandbox/provider/list":   {Status: "implemented"},
 	"sandbox/provider/attach": {Status: "implemented"},
 	"sandbox/provider/detach": {Status: "implemented"},
-	"sandbox/provider/status": {Status: "unimplemented", CardID: "MCS-1639"},
+	"sandbox/provider/status": {Status: "implemented"},
 
 	// Sandbox template subcommands
-	"sandbox/template/create": {Status: "unimplemented", CardID: "MCS-1640"},
-	"sandbox/template/get":    {Status: "unimplemented", CardID: "MCS-1641"},
-	"sandbox/template/list":   {Status: "unimplemented", CardID: "MCS-1642"},
-	"sandbox/template/delete": {Status: "unimplemented", CardID: "MCS-1643"},
+	"sandbox/template/create": {Status: "implemented"},
+	"sandbox/template/get":    {Status: "implemented"},
+	"sandbox/template/list":   {Status: "implemented"},
+	"sandbox/template/delete": {Status: "implemented"},
 
 	// Top-level logs (leaf at top level)
 	"logs": {Status: "implemented"},

@@ -28,12 +28,15 @@ func newSandboxCommand() *cobra.Command {
 		newSandboxDeleteCommand(),
 		newSandboxStopCommand(),
 		newSandboxStartCommand(),
+		newSandboxSuspendCommand(),
+		newSandboxResumeCommand(),
 		newSandboxExecCommand(),
 		newSandboxConnectCommand(),
 		newSandboxUploadCommand(),
 		newSandboxDownloadCommand(),
 		newSandboxSSHConfigCommand(),
 		newSandboxProviderCommand(),
+		newSandboxTemplateCommand(),
 	)
 
 	return sb
@@ -52,6 +55,7 @@ func newSandboxProviderCommand() *cobra.Command {
 		newSandboxProviderListCommand(),
 		newSandboxProviderAttachCommand(),
 		newSandboxProviderDetachCommand(),
+		newSandboxProviderStatusCommand(),
 	)
 	return p
 }

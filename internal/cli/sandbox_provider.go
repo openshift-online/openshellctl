@@ -133,3 +133,30 @@ func newSandboxProviderDetachCommand() *cobra.Command {
 	f.StringVarP(&format, "output", "o", "table", "output format: table|json|yaml")
 	return c
 }
+
+func newSandboxProviderStatusCommand() *cobra.Command {
+	var (
+		receipt string
+		wait    bool
+		timeout uint32
+		format  string
+	)
+	c := &cobra.Command{
+		Use:   "status NAME PROVIDER",
+		Short: "Show the status of a provider operation on a sandbox",
+		Args:  cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			_ = receipt
+			_ = wait
+			_ = timeout
+			_ = format
+			return &NotImplementedError{Command: "sandbox provider status"}
+		},
+	}
+	f := c.Flags()
+	f.StringVar(&receipt, "receipt", "", "operation receipt ID to check")
+	f.BoolVar(&wait, "wait", false, "wait until the operation completes")
+	f.Uint32Var(&timeout, "timeout", 30, "timeout in seconds for --wait (range: 1-3600)")
+	f.StringVarP(&format, "output", "o", "table", "output format: table|json|yaml")
+	return c
+}
