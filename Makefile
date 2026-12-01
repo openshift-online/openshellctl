@@ -179,10 +179,10 @@ verify-checksum-template: ## Verify .goreleaser.yaml checksum template matches s
 .PHONY: verify-parity
 verify-parity: ## Verify extracted upstream CLI JSON is up to date
 	@echo "Checking upstream CLI JSON is current..."
-	@go run ./hack/parity/extract/ --tag v0.1.10 hack/parity/extract/testdata/main_v0.1.10.rs > /tmp/upstream_cli_check.json
-	@diff -q hack/parity/upstream_cli_v0.1.10.json /tmp/upstream_cli_check.json || \
+	@tmpfile=$$(mktemp) && trap 'rm -f "$$tmpfile"' EXIT && \
+		go run ./hack/parity/extract/ --tag v0.1.10 hack/parity/extract/testdata/main_v0.1.10.rs > "$$tmpfile" && \
+		diff -q hack/parity/upstream_cli_v0.1.10.json "$$tmpfile" || \
 		(echo "hack/parity/upstream_cli_v0.1.10.json is stale — regenerate with: go run ./hack/parity/extract/ --tag v0.1.10 hack/parity/extract/testdata/main_v0.1.10.rs > hack/parity/upstream_cli_v0.1.10.json" && exit 1)
-	@rm -f /tmp/upstream_cli_check.json
 	@echo "verify-parity: OK"
 
 .PHONY: test-vuln
