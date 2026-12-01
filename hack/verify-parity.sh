@@ -1,24 +1,47 @@
 #!/usr/bin/env bash
 # verify-parity.sh — verify extracted upstream CLI JSON is up to date.
-# Runs the extractor against the pinned main.rs and diffs against the
-# checked-in JSON.  Exits non-zero on extractor failure or stale JSON.
+# Requires a path to an upstream main.rs as the first argument.
+# Optionally accepts a tag as the second argument or UPSTREAM_TAG env var;
+# defaults to line 1 of hack/openshell-pin.
+#
+# Usage:
+#   hack/verify-parity.sh /path/to/main.rs [tag]
+#   UPSTREAM_TAG=v0.1.10 hack/verify-parity.sh /path/to/main.rs
 set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+  echo "Usage: verify-parity.sh <path/to/upstream/main.rs> [tag]" >&2
+  echo "" >&2
+  echo "  Regenerates the upstream CLI JSON from the given main.rs and" >&2
+  echo "  diffs it against the committed JSON. Exits non-zero on drift." >&2
+  echo "" >&2
+  echo "  tag: optional upstream tag (default: line 1 of hack/openshell-pin)." >&2
+  echo "       Can also be set via UPSTREAM_TAG env var." >&2
+  exit 2
+fi
+
+src="$1"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 pin_file="${repo_root}/hack/openshell-pin"
 
-if [[ ! -f "${pin_file}" ]]; then
-  echo "verify-parity: ${pin_file} not found" >&2
-  exit 1
+# Resolve tag: arg 2 > UPSTREAM_TAG env > line 1 of hack/openshell-pin.
+if [[ $# -ge 2 ]]; then
+  pin_tag="$2"
+elif [[ -n "${UPSTREAM_TAG:-}" ]]; then
+  pin_tag="${UPSTREAM_TAG}"
+else
+  if [[ ! -f "${pin_file}" ]]; then
+    echo "verify-parity: ${pin_file} not found and no tag provided" >&2
+    exit 1
+  fi
+  pin_tag="$(awk 'NR==1{print $1}' "${pin_file}")"
+  if [[ -z "${pin_tag}" ]]; then
+    echo "verify-parity: could not read pin tag from ${pin_file}" >&2
+    exit 1
+  fi
 fi
 
-pin_tag="$(awk 'NR==1{print $1}' "${pin_file}")"
-if [[ -z "${pin_tag}" ]]; then
-  echo "verify-parity: could not read pin tag from ${pin_file}" >&2
-  exit 1
-fi
-
-src="${repo_root}/hack/parity/extract/testdata/main_${pin_tag}.rs"
 json="${repo_root}/hack/parity/upstream_cli_${pin_tag}.json"
 
 if [[ ! -f "${src}" ]]; then
@@ -34,7 +57,7 @@ fi
 tmpfile="$(mktemp)"
 trap 'rm -f "${tmpfile}"' EXIT
 
-echo "verify-parity: extracting CLI tree from main_${pin_tag}.rs..."
+echo "verify-parity: extracting CLI tree from ${src} (tag ${pin_tag})..."
 if ! go run "${repo_root}/hack/parity/extract/" --tag "${pin_tag}" "${src}" > "${tmpfile}" 2>&1; then
   echo "verify-parity: extractor failed — go run ./hack/parity/extract/ exited non-zero" >&2
   cat "${tmpfile}" >&2

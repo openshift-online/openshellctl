@@ -157,7 +157,7 @@ generate: ## Run go generate
 	go generate ./...
 
 .PHONY: verify
-verify: verify-pin verify-tidy verify-generate verify-checksum-template verify-parity ## Run all verification checks
+verify: verify-pin verify-tidy verify-generate verify-checksum-template ## Run all verification checks
 
 .PHONY: verify-pin
 verify-pin: ## Verify the OpenShell pin is consistent
@@ -177,8 +177,14 @@ verify-checksum-template: ## Verify .goreleaser.yaml checksum template matches s
 	./hack/verify-checksum-template.sh
 
 .PHONY: verify-parity
-verify-parity: ## Verify extracted upstream CLI JSON is up to date
-	./hack/verify-parity.sh
+verify-parity: ## Verify extracted upstream CLI JSON is up to date (requires UPSTREAM_MAIN_RS=path)
+	@test -n "$(UPSTREAM_MAIN_RS)" || { \
+		echo ""; \
+		echo "UPSTREAM_MAIN_RS is required — path to upstream crates/openshell-cli/src/main.rs."; \
+		echo "  make verify-parity UPSTREAM_MAIN_RS=/path/to/main.rs"; \
+		echo ""; \
+		exit 2; }
+	./hack/verify-parity.sh "$(UPSTREAM_MAIN_RS)"
 
 .PHONY: test-vuln
 test-vuln: ## Check for known vulnerabilities in dependencies
