@@ -3,11 +3,13 @@ package output
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
+	yamlv3 "go.yaml.in/yaml/v3"
 )
 
 func prov(name, typ string) *types.Provider {
@@ -53,21 +55,25 @@ func TestRenderProviders_Table(t *testing.T) {
 	}
 }
 
-func TestRenderProviders_JSONSortedKeysNoSecrets(t *testing.T) {
+func TestRenderProviders_JSONEnvelopeNoSecrets(t *testing.T) {
 	var b bytes.Buffer
 	if err := RenderProviders(&b, []*types.Provider{prov("gh", "github")}, FormatJSON); err != nil {
 		t.Fatal(err)
 	}
 	out := b.String()
-	var list []map[string]any
-	if err := json.Unmarshal([]byte(out), &list); err != nil {
-		t.Fatalf("not JSON: %v\n%s", err, out)
+	var envelope map[string]any
+	if err := json.Unmarshal([]byte(out), &envelope); err != nil {
+		t.Fatalf("not JSON object: %v\n%s", err, out)
 	}
-	if len(list) != 1 {
-		t.Fatalf("expected 1 provider, got %d", len(list))
+	provSlice, ok := envelope["providers"].([]any)
+	if !ok || len(provSlice) != 1 {
+		t.Fatalf("expected providers array with 1 item, got %v", envelope["providers"])
 	}
-	m := list[0]
-	for _, k := range []string{"name", "type", "workspace", "credential_keys", "config", "created_at"} {
+	m, ok := provSlice[0].(map[string]any)
+	if !ok {
+		t.Fatalf("provider item is not an object: %T", provSlice[0])
+	}
+	for _, k := range []string{"name", "type", "workspace", "credential_keys", "id"} {
 		if _, ok := m[k]; !ok {
 			t.Errorf("missing key %q in %+v", k, m)
 		}
@@ -86,8 +92,15 @@ func TestRenderProviders_YAML(t *testing.T) {
 	if err := RenderProviders(&b, []*types.Provider{prov("gh", "github")}, FormatYAML); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "name: gh") {
-		t.Errorf("yaml = %s", b.String())
+	out := b.String()
+	if !strings.Contains(out, "name: gh") {
+		t.Errorf("yaml = %s", out)
+	}
+	if !strings.Contains(out, "providers:") {
+		t.Errorf("YAML must have providers envelope key, got %s", out)
+	}
+	if !strings.Contains(out, "next_page_token:") {
+		t.Errorf("YAML must have next_page_token envelope key, got %s", out)
 	}
 }
 
@@ -322,5 +335,213 @@ func TestRenderProviderNames(t *testing.T) {
 	}
 	if b.String() != "gh\ns3\n" {
 		t.Errorf("names = %q", b.String())
+	}
+}
+
+func TestRenderProviders_UpstreamEnvelope(t *testing.T) {
+	minimalProvider := &types.Provider{
+		ID:        "",
+		Name:      "my-openai",
+		Workspace: "default",
+		Type:      "openai",
+		Spec:      types.ProviderSpec{},
+	}
+
+	fullProvider := &types.Provider{
+		ID:              "prov-full",
+		Name:            "full-provider",
+		Workspace:       "prod",
+		Type:            "azure",
+		Labels:          map[string]string{"env": "prod", "team": "sre"},
+		CreatedAt:       time.Date(2026, 11, 15, 10, 30, 0, 0, time.UTC),
+		ResourceVersion: 7,
+		Spec: types.ProviderSpec{
+			Credentials: map[string]string{"api_key": "sk-secret"},
+			CredentialHandles: map[string]types.CredentialHandle{
+				"z_handle": {Driver: "vault", Handle: "h1"},
+			},
+			Config:              map[string]string{"model": "gpt-4", "region": "us-east"},
+			CredentialExpiresAt: map[string]time.Time{"api_key": time.UnixMilli(1700000000000)},
+		},
+	}
+
+	secretProvider := &types.Provider{
+		ID:        "prov-secret",
+		Name:      "leaky",
+		Workspace: "default",
+		Type:      "openai",
+		Spec: types.ProviderSpec{
+			Credentials: map[string]string{"api_key": "SECRETVALUE"},
+			Config:      map[string]string{"model": "CONFIGVALUE"},
+		},
+	}
+
+	type envelope struct {
+		Providers     []map[string]any `json:"providers"     yaml:"providers"`
+		NextPageToken string           `json:"next_page_token" yaml:"next_page_token"`
+	}
+
+	tests := []struct {
+		name      string
+		providers []*types.Provider
+		check     func(t *testing.T, env envelope, raw string)
+	}{
+		{
+			name:      "minimal_provider_always_keys_only",
+			providers: []*types.Provider{minimalProvider},
+			check: func(t *testing.T, env envelope, _ string) {
+				t.Helper()
+				if len(env.Providers) != 1 {
+					t.Fatalf("expected 1 provider, got %d", len(env.Providers))
+				}
+				if env.NextPageToken != "" {
+					t.Errorf("next_page_token = %q, want empty", env.NextPageToken)
+				}
+				m := env.Providers[0]
+				wantKeys := map[string]bool{"id": true, "name": true, "workspace": true, "type": true, "credential_keys": true}
+				for k := range m {
+					if !wantKeys[k] {
+						t.Errorf("unexpected key %q in minimal provider", k)
+					}
+				}
+				for k := range wantKeys {
+					if _, ok := m[k]; !ok {
+						t.Errorf("missing required key %q", k)
+					}
+				}
+				credKeys, ok := m["credential_keys"].([]any)
+				if !ok {
+					t.Fatalf("credential_keys is %T, want []any", m["credential_keys"])
+				}
+				if len(credKeys) != 0 {
+					t.Errorf("credential_keys = %v, want empty", credKeys)
+				}
+			},
+		},
+		{
+			name:      "full_provider_all_optional_keys",
+			providers: []*types.Provider{fullProvider},
+			check: func(t *testing.T, env envelope, _ string) {
+				t.Helper()
+				if len(env.Providers) != 1 {
+					t.Fatalf("expected 1 provider, got %d", len(env.Providers))
+				}
+				m := env.Providers[0]
+				for _, k := range []string{
+					"id", "name", "workspace", "type", "credential_keys",
+					"config_keys", "labels", "resource_version", "created_at", "credential_expires_at_ms",
+				} {
+					if _, ok := m[k]; !ok {
+						t.Errorf("missing key %q", k)
+					}
+				}
+				credKeys, _ := m["credential_keys"].([]any)
+				if !reflect.DeepEqual(credKeys, []any{"api_key", "z_handle"}) {
+					t.Errorf("credential_keys = %v, want [api_key z_handle]", credKeys)
+				}
+				cfgKeys, _ := m["config_keys"].([]any)
+				if !reflect.DeepEqual(cfgKeys, []any{"model", "region"}) {
+					t.Errorf("config_keys = %v, want [model region]", cfgKeys)
+				}
+			},
+		},
+		{
+			name:      "zero_providers_empty_sequence",
+			providers: nil,
+			check: func(t *testing.T, env envelope, _ string) {
+				t.Helper()
+				if env.Providers == nil {
+					t.Fatal("providers must be an empty sequence, not null")
+				}
+				if len(env.Providers) != 0 {
+					t.Errorf("providers = %v, want empty", env.Providers)
+				}
+				if env.NextPageToken != "" {
+					t.Errorf("next_page_token = %q, want empty", env.NextPageToken)
+				}
+			},
+		},
+		{
+			name:      "two_providers_input_order",
+			providers: []*types.Provider{minimalProvider, fullProvider},
+			check: func(t *testing.T, env envelope, _ string) {
+				t.Helper()
+				if len(env.Providers) != 2 {
+					t.Fatalf("expected 2 providers, got %d", len(env.Providers))
+				}
+				if env.Providers[0]["name"] != "my-openai" {
+					t.Errorf("first provider name = %v, want my-openai", env.Providers[0]["name"])
+				}
+				if env.Providers[1]["name"] != "full-provider" {
+					t.Errorf("second provider name = %v, want full-provider", env.Providers[1]["name"])
+				}
+			},
+		},
+		{
+			name:      "secrets_never_in_output",
+			providers: []*types.Provider{secretProvider},
+			check: func(t *testing.T, _ envelope, raw string) {
+				t.Helper()
+				if strings.Contains(raw, "SECRETVALUE") {
+					t.Errorf("credential value leaked into output")
+				}
+				if strings.Contains(raw, "CONFIGVALUE") {
+					t.Errorf("config value leaked into output")
+				}
+			},
+		},
+		{
+			name:      "single_document",
+			providers: []*types.Provider{minimalProvider},
+			check:     nil, // checked by the format-specific decode below
+		},
+	}
+
+	for _, format := range []Format{FormatJSON, FormatYAML} {
+		for _, tt := range tests {
+			t.Run(string(format)+"/"+tt.name, func(t *testing.T) {
+				var b bytes.Buffer
+				if err := RenderProviders(&b, tt.providers, format); err != nil {
+					t.Fatal(err)
+				}
+				raw := b.String()
+
+				var env envelope
+				switch format {
+				case FormatJSON:
+					dec := json.NewDecoder(strings.NewReader(raw))
+					if err := dec.Decode(&env); err != nil {
+						t.Fatalf("JSON decode: %v\n%s", err, raw)
+					}
+					if tt.name == "single_document" {
+						var extra json.RawMessage
+						if dec.Decode(&extra) == nil {
+							t.Errorf("JSON output contains more than one top-level value")
+						}
+					}
+					if env.Providers == nil {
+						env.Providers = []map[string]any{}
+					}
+				case FormatYAML:
+					dec := yamlv3.NewDecoder(strings.NewReader(raw))
+					if err := dec.Decode(&env); err != nil {
+						t.Fatalf("YAML decode: %v\n%s", err, raw)
+					}
+					if tt.name == "single_document" {
+						var extra any
+						if dec.Decode(&extra) == nil {
+							t.Errorf("YAML output contains more than one document")
+						}
+					}
+					if env.Providers == nil {
+						env.Providers = []map[string]any{}
+					}
+				}
+
+				if tt.check != nil {
+					tt.check(t, env, raw)
+				}
+			})
+		}
 	}
 }
