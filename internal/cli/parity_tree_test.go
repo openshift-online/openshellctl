@@ -425,7 +425,7 @@ var knownFlagGaps = map[string]map[string]string{
 		"label-selector": "MCS-1631",
 	},
 	"provider/create": {
-		"label":          "MCS-1633",
+		"label":           "MCS-1633",
 		"from-oidc-token": "MCS-1633",
 	},
 	"provider/update": {

@@ -207,4 +207,3 @@ func TestClearLastSandboxIfMatches(t *testing.T) {
 		t.Errorf("clearing missing file should be a no-op, got %v", err)
 	}
 }
-
