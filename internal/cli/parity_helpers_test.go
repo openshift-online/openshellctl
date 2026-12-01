@@ -19,7 +19,7 @@ func loadUpstreamTree(t *testing.T) upstreamCLITree {
 	t.Helper()
 	data, err := os.ReadFile("../../hack/parity/upstream_cli_v0.1.10.json")
 	if err != nil {
-		t.Fatalf("upstream CLI JSON not found (run: go run ./hack/parity/extract/ --tag v0.1.10 hack/parity/extract/testdata/main_v0.1.10.rs > hack/parity/upstream_cli_v0.1.10.json): %v", err)
+		t.Fatalf("upstream CLI JSON not found (run: go run ./hack/parity/extract/ --tag v0.1.10 /path/to/main.rs > hack/parity/upstream_cli_v0.1.10.json): %v", err)
 	}
 	var tree upstreamCLITree
 	if err := json.Unmarshal(data, &tree); err != nil {
