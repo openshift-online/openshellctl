@@ -35,8 +35,8 @@ pkg/transfer/           # SSH file transfer (upload/download/connect/exec)
 internal/version/       # build metadata (version, commit, pin)
 docs/plans/             # design docs and implementation plan
 hack/                   # verification scripts, pins
-hack/parity/            # upstream CLI parity tracking (JSON + extensions)
-hack/parity/extract/    # Rust clap→JSON extractor (Go, table-tested)
+hack/parity/            # upstream CLI parity tracking (JSON + extensions; upstream source not vendored)
+hack/parity/extract/    # Rust clap→JSON extractor (Go, inline-snippet-tested)
 internal/cli/testdata/golden/           # golden output files (openshellctl + upstream-derived)
 internal/cli/testdata/golden/fixtures/ # JSON fixture data shared by golden tests
 docs/golden-output-runbook.md          # runbook for golden output workflow
