@@ -737,6 +737,12 @@ func classifyFields(fields []parsedField, valueEnumDefaults map[string]string) (
 			if containsAttrKey(f.argAttrs, "last") {
 				p.Last = true
 			}
+			if na := extractAttrValue(f.argAttrs, "num_args"); na != "" {
+				p.NumArgs = na
+			}
+			if rup := extractAttrStringValue(f.argAttrs, "required_unless_present"); rup != "" {
+				p.RequiredUnlessPresent = rup
+			}
 			positionals = append(positionals, p)
 		} else {
 			flags = append(flags, fieldToFlag(f, valueEnumDefaults))
@@ -810,6 +816,23 @@ func fieldToFlag(f parsedField, valueEnumDefaults map[string]string) Flag {
 		if def, ok := valueEnumDefaults[typeName]; ok {
 			flag.Default = def
 		}
+	}
+
+	// NumArgs
+	if na := extractAttrValue(attrs, "num_args"); na != "" {
+		flag.NumArgs = na
+	}
+
+	// DefaultMissingValue
+	if dmv := extractAttrStringValue(attrs, "default_missing_value"); dmv != "" {
+		flag.DefaultMissingValue = dmv
+	} else if containsAttrKey(attrs, "default_missing_value") {
+		flag.DefaultMissingValue = ""
+	}
+
+	// ValueParser choice lists: value_parser = ["a", "b", "c"]
+	if vp := extractAttrList(attrs, "value_parser"); len(vp) > 0 {
+		flag.ValueParserChoices = vp
 	}
 
 	// Conflicts

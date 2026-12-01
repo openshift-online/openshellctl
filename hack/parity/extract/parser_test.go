@@ -781,6 +781,66 @@ func TestExtractAttrValue_EdgeCases(t *testing.T) {
 	}
 }
 
+func TestParse_V0110_NumArgs(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	create := findCommand(tree.Commands, []string{"sandbox", "create"})
+	if create == nil {
+		t.Fatal("sandbox create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Name == "gpu" {
+			if f.NumArgs != "0..=1" {
+				t.Errorf("gpu num_args = %q, want \"0..=1\"", f.NumArgs)
+			}
+			if f.DefaultMissingValue != "" {
+				t.Errorf("gpu default_missing_value = %q, want empty string captured", f.DefaultMissingValue)
+			}
+			return
+		}
+	}
+	t.Error("gpu flag not found on sandbox create")
+}
+
+func TestParse_V0110_ValueParserChoices(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	create := findCommand(tree.Commands, []string{"sandbox", "create"})
+	if create == nil {
+		t.Fatal("sandbox create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Long == "restart-policy" {
+			if len(f.ValueParserChoices) != 3 {
+				t.Errorf("restart-policy value_parser_choices = %v, want [never on-failure always]", f.ValueParserChoices)
+			}
+			return
+		}
+	}
+	t.Error("restart-policy flag not found on sandbox create")
+}
+
+func TestParse_V0110_RequiredUnlessPresent(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	del := findCommand(tree.Commands, []string{"sandbox", "delete"})
+	if del == nil {
+		t.Fatal("sandbox delete not found")
+	}
+	for _, p := range del.Positionals {
+		if p.Name == "names" {
+			if p.RequiredUnlessPresent != "all" {
+				t.Errorf("names required_unless_present = %q, want \"all\"", p.RequiredUnlessPresent)
+			}
+			return
+		}
+	}
+	t.Error("names positional not found on sandbox delete")
+}
+
 func TestNormaliseEnumDefault(t *testing.T) {
 	tests := []struct {
 		in, want string

@@ -159,7 +159,11 @@
             {
               "name": "gpu",
               "long": "gpu",
-              "type": "Option\u003cGpuCliRequest\u003e"
+              "type": "Option\u003cGpuCliRequest\u003e",
+              "num_args": "0..=1",
+              "value_parser_choices": [
+                "parse_gpu_request"
+              ]
             },
             {
               "name": "cpu",
@@ -198,6 +202,9 @@
               "name": "expose",
               "long": "expose",
               "type": "Option\u003cu16\u003e",
+              "value_parser_choices": [
+                "clap::value_parser!(u16).range(1..)"
+              ],
               "conflicts_with": [
                 "no_keep"
               ]
@@ -236,7 +243,12 @@
               "name": "restart_policy",
               "long": "restart-policy",
               "type": "String",
-              "default": "never"
+              "default": "never",
+              "value_parser_choices": [
+                "never",
+                "on-failure",
+                "always"
+              ]
             },
             {
               "name": "timeout",
@@ -284,7 +296,11 @@
               "name": "approval_mode",
               "long": "approval-mode",
               "type": "String",
-              "default": "manual"
+              "default": "manual",
+              "value_parser_choices": [
+                "manual",
+                "auto"
+              ]
             },
             {
               "name": "output",
@@ -404,7 +420,9 @@
           "positionals": [
             {
               "name": "names",
-              "type": "Vec\u003cString\u003e"
+              "type": "Vec\u003cString\u003e",
+              "num_args": "1..",
+              "required_unless_present": "all"
             }
           ],
           "flags": [
@@ -697,7 +715,10 @@
                   "name": "timeout",
                   "long": "timeout",
                   "type": "u64",
-                  "default": "30"
+                  "default": "30",
+                  "value_parser_choices": [
+                    "clap::value_parser!(u64).range(1..=3600)"
+                  ]
                 },
                 {
                   "name": "output",
@@ -737,7 +758,10 @@
                   "name": "timeout",
                   "long": "timeout",
                   "type": "u64",
-                  "default": "30"
+                  "default": "30",
+                  "value_parser_choices": [
+                    "clap::value_parser!(u64).range(1..=3600)"
+                  ]
                 },
                 {
                   "name": "output",
@@ -782,7 +806,10 @@
                   "name": "timeout",
                   "long": "timeout",
                   "type": "u64",
-                  "default": "30"
+                  "default": "30",
+                  "value_parser_choices": [
+                    "clap::value_parser!(u64).range(1..=3600)"
+                  ]
                 },
                 {
                   "name": "output",
@@ -837,7 +864,11 @@
                 {
                   "name": "gpu",
                   "long": "gpu",
-                  "type": "Option\u003cGpuCliRequest\u003e"
+                  "type": "Option\u003cGpuCliRequest\u003e",
+                  "num_args": "0..=1",
+                  "value_parser_choices": [
+                    "parse_gpu_request"
+                  ]
                 },
                 {
                   "name": "driver_config_json",
@@ -852,7 +883,10 @@
                 {
                   "name": "max_burst",
                   "long": "max-burst",
-                  "type": "Option\u003cu32\u003e"
+                  "type": "Option\u003cu32\u003e",
+                  "value_parser_choices": [
+                    "clap::value_parser!(u32).range(1..)"
+                  ]
                 },
                 {
                   "name": "labels",
@@ -972,7 +1006,8 @@
                 {
                   "name": "names",
                   "type": "Vec\u003cString\u003e",
-                  "required": true
+                  "required": true,
+                  "num_args": "1.."
                 }
               ]
             }
@@ -1926,7 +1961,10 @@
                 {
                   "name": "credential_expires_at",
                   "long": "credential-expires-at",
-                  "type": "Option\u003ci64\u003e"
+                  "type": "Option\u003ci64\u003e",
+                  "value_parser_choices": [
+                    "run::parse_credential_expiry_cli_value"
+                  ]
                 }
               ]
             },
@@ -2309,7 +2347,8 @@
                 {
                   "name": "ids",
                   "type": "Vec\u003cString\u003e",
-                  "required": true
+                  "required": true,
+                  "num_args": "1.."
                 }
               ],
               "flags": [
@@ -2380,7 +2419,10 @@
               "name": "timeout",
               "long": "timeout",
               "type": "u64",
-              "default": "30"
+              "default": "30",
+              "value_parser_choices": [
+                "clap::value_parser!(u64).range(1..=3600)"
+              ]
             },
             {
               "name": "output",
@@ -2403,7 +2445,8 @@
             {
               "name": "names",
               "type": "Vec\u003cString\u003e",
-              "required": true
+              "required": true,
+              "num_args": "1.."
             }
           ]
         }
@@ -2625,7 +2668,8 @@
             {
               "name": "ids",
               "type": "Vec\u003cString\u003e",
-              "required": true
+              "required": true,
+              "num_args": "1.."
             }
           ],
           "flags": [
