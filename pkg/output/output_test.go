@@ -43,7 +43,14 @@ func TestRenderSandboxJSON_SortedKeys(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &m); err != nil {
 		t.Fatalf("not JSON: %v\n%s", err, out)
 	}
-	wantKeys := []string{"annotations", "created_at", "current_policy_version", "id", "labels", "name", "phase", "resource_version", "workspace"}
+	wantKeys := []string{
+		"annotations", "conditions", "configuration_admission",
+		"created_at", "created_from_workload_template", "current_policy_version",
+		"endpoint_statuses", "exit_code", "host_key_fingerprint",
+		"id", "labels", "last_token_grant_failure",
+		"name", "phase", "provisioning",
+		"resource_version", "workspace",
+	}
 	for _, k := range wantKeys {
 		if _, ok := m[k]; !ok {
 			t.Errorf("missing key %q", k)
