@@ -41,4 +41,5 @@ type Flag struct {
 	Hidden        bool     `json:"hidden,omitempty"`
 	ValueEnum     bool     `json:"value_enum,omitempty"`
 	Global        bool     `json:"global,omitempty"`
+	Group         string   `json:"group,omitempty"`
 }

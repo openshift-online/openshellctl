@@ -48,7 +48,6 @@ type parsedField struct {
 	name          string
 	rustType      string
 	argAttrs      string // raw #[arg(...)] content
-	isSubcommand  bool
 	isFlatten     bool
 	flattenStruct string
 }
@@ -60,11 +59,11 @@ type parsedStruct struct {
 }
 
 var (
-	reDeriveLine = regexp.MustCompile(`#\[derive\(([^)]+)\)\]`)
-	reEnumDecl   = regexp.MustCompile(`^enum\s+(\w+)\s*\{`)
-	reStructDecl = regexp.MustCompile(`^struct\s+(\w+)\s*\{`)
+	reDeriveLine   = regexp.MustCompile(`#\[derive\(([^)]+)\)\]`)
+	reEnumDecl     = regexp.MustCompile(`^enum\s+(\w+)\s*\{`)
+	reStructDecl   = regexp.MustCompile(`^struct\s+(\w+)\s*\{`)
 	reVariantStart = regexp.MustCompile(`^\s*(\w+)\s*[\{(,]`)
-	reFieldDecl  = regexp.MustCompile(`^\s*(\w+)\s*:\s*(.+?),?\s*$`)
+	reFieldDecl    = regexp.MustCompile(`^\s*(\w+)\s*:\s*(.+?),?\s*$`)
 )
 
 // Parse reads a Rust source file and extracts the CLI tree.
@@ -177,9 +176,9 @@ func parseRootCLI(lines []string) ([]parsedField, string) {
 		}
 
 		fields = append(fields, parsedField{
-			name:     fieldName,
-			rustType: fieldType,
-			argAttrs: argContent,
+			name:      fieldName,
+			rustType:  fieldType,
+			argAttrs:  argContent,
 			isFlatten: isFlatten,
 		})
 	}
@@ -345,9 +344,10 @@ func parseVariantFields(lines []string, i *int) ([]parsedField, string) {
 		trimmed := strings.TrimSpace(lines[*i])
 
 		for _, ch := range trimmed {
-			if ch == '{' {
+			switch ch {
+			case '{':
 				braceDepth++
-			} else if ch == '}' {
+			case '}':
 				braceDepth--
 			}
 		}
@@ -459,31 +459,59 @@ func parseStructFields(lines []string, i *int) []parsedField {
 
 // collectAttribute reads a potentially multi-line #[...] attribute and
 // returns the inner content (e.g. "arg(long, short = 'g')" for #[arg(...)]).
-// Advances *i past the attribute.
+// Advances *i past the attribute. Handles brackets inside quoted strings
+// (e.g. value_name = "KEY[=VALUE]") without truncating the attribute.
 func collectAttribute(lines []string, i *int) string {
 	line := strings.TrimSpace(lines[*i])
-
-	// Strip leading #[
 	inner := strings.TrimPrefix(line, "#[")
 
-	// If this line has the closing ], it's a single-line attribute
-	if idx := strings.LastIndex(inner, "]"); idx >= 0 {
+	if idx := findUnquotedClosingBracket(inner); idx >= 0 {
 		return strings.TrimSpace(inner[:idx])
 	}
 
-	// Multi-line attribute — keep reading
 	var parts []string
 	parts = append(parts, inner)
 	for *i++; *i < len(lines); *i++ {
 		t := strings.TrimSpace(lines[*i])
-		if idx := strings.LastIndex(t, "]"); idx >= 0 {
-			parts = append(parts, t[:idx])
-			break
-		}
 		parts = append(parts, t)
+		combined := strings.Join(parts, " ")
+		if idx := findUnquotedClosingBracket(combined); idx >= 0 {
+			return strings.TrimSpace(combined[:idx])
+		}
 	}
 
 	return strings.TrimSpace(strings.Join(parts, " "))
+}
+
+// findUnquotedClosingBracket returns the index of the outermost ] that is not
+// inside a quoted string or nested brackets. Returns -1 if not found.
+func findUnquotedClosingBracket(s string) int {
+	depth := 0
+	inQuote := false
+	var quoteChar byte
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if inQuote {
+			if ch == quoteChar {
+				inQuote = false
+			}
+			continue
+		}
+		switch ch {
+		case '"', '\'':
+			inQuote = true
+			quoteChar = ch
+		case '[':
+			depth++
+		case ']':
+			if depth > 0 {
+				depth--
+			} else {
+				return i
+			}
+		}
+	}
+	return -1
 }
 
 // parseCommandAttrs extracts aliases and hidden from #[command(...)] attributes.
@@ -624,8 +652,6 @@ func fieldToFlag(f parsedField) Flag {
 	// Long name
 	if longVal := extractAttrStringValue(attrs, "long"); longVal != "" {
 		flag.Long = longVal
-	} else if containsAttrKey(attrs, "long") {
-		flag.Long = snakeToKebab(f.name)
 	} else {
 		flag.Long = snakeToKebab(f.name)
 	}
@@ -684,6 +710,11 @@ func fieldToFlag(f parsedField) Flag {
 		flag.Global = true
 	}
 
+	// Group
+	if grp := extractAttrStringValue(attrs, "group"); grp != "" {
+		flag.Group = grp
+	}
+
 	return flag
 }
 
@@ -720,11 +751,12 @@ func splitAttrParts(s string) []string {
 			quoteChar = ch
 			continue
 		}
-		if ch == '(' || ch == '[' {
+		switch {
+		case ch == '(' || ch == '[':
 			depth++
-		} else if ch == ')' || ch == ']' {
+		case ch == ')' || ch == ']':
 			depth--
-		} else if ch == ',' && depth == 0 {
+		case ch == ',' && depth == 0:
 			parts = append(parts, strings.TrimSpace(s[start:i]))
 			start = i + 1
 		}
@@ -876,9 +908,10 @@ func skipToCloseParen(lines []string, i *int) {
 	depth := 0
 	for ; *i < len(lines); *i++ {
 		for _, ch := range lines[*i] {
-			if ch == '(' {
+			switch ch {
+			case '(':
 				depth++
-			} else if ch == ')' {
+			case ')':
 				depth--
 				if depth == 0 {
 					return

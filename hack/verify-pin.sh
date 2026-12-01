@@ -46,12 +46,12 @@ if ! grep -q "defaultOpenShellPin = \"${pin_tag}\"" "${version_go}"; then
 fi
 echo "verify-pin: source default pin matches ${pin_tag} — OK"
 
-# 1. Verify go.mod SDK dependency matches the sdk-go pin.
+# 1. Verify go.mod SDK dependency matches the sdk-go pin (exact version comparison).
 if [[ -n "${sdk_tag}" ]]; then
-  if grep -q "ai-openshell/sdk-go" "${go_mod}"; then
-    if ! grep -q "ai-openshell/sdk-go ${sdk_tag}" "${go_mod}"; then
-      echo "verify-pin: go.mod SDK version does not match pinned sdk-go tag ${sdk_tag}" >&2
-      grep "ai-openshell/sdk-go" "${go_mod}" >&2 || true
+  gomod_sdk_version="$(awk '/github\.com\/ai-openshell\/sdk-go[[:space:]]/ {print $2}' "${go_mod}")"
+  if [[ -n "${gomod_sdk_version}" ]]; then
+    if [[ "${gomod_sdk_version}" != "${sdk_tag}" ]]; then
+      echo "verify-pin: go.mod SDK version ${gomod_sdk_version} != pinned ${sdk_tag}" >&2
       exit 1
     fi
     echo "verify-pin: go.mod SDK version matches ${sdk_tag} — OK"

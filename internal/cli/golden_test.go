@@ -95,6 +95,11 @@ func goldenFixtureProvider() *types.Provider {
 // the cobra tree with an injected MockGateway, captures stdout, and compares
 // the result byte-for-byte against a golden file. When -update-golden is set,
 // the golden file is overwritten with the actual output.
+//
+// PAR-04 (open): These golden files are self-referential — generated from
+// openshellctl's own output, not upstream captures. They guard against output
+// regressions but do not verify upstream parity. Upstream-capture-based golden
+// tests require running the Rust CLI and are tracked separately.
 func runGolden(t *testing.T, tc goldenCase) {
 	t.Helper()
 
@@ -256,12 +261,12 @@ func goldenFiles(t *testing.T) []string {
 // TestGolden_NoOrphanedFiles ensures every golden file has a corresponding test.
 func TestGolden_NoOrphanedFiles(t *testing.T) {
 	registered := map[string]bool{
-		"testdata/golden/sandbox_list.table":   true,
-		"testdata/golden/sandbox_list.json":    true,
-		"testdata/golden/sandbox_list.yaml":    true,
-		"testdata/golden/sandbox_get.table":    true,
-		"testdata/golden/sandbox_get.json":     true,
-		"testdata/golden/provider_list.table":  true,
+		"testdata/golden/sandbox_list.table":  true,
+		"testdata/golden/sandbox_list.json":   true,
+		"testdata/golden/sandbox_list.yaml":   true,
+		"testdata/golden/sandbox_get.table":   true,
+		"testdata/golden/sandbox_get.json":    true,
+		"testdata/golden/provider_list.table": true,
 	}
 	for _, f := range goldenFiles(t) {
 		if !registered[f] {

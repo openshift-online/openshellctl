@@ -226,7 +226,8 @@
             {
               "name": "restart_policy",
               "long": "restart-policy",
-              "type": "String"
+              "type": "String",
+              "default": "never"
             },
             {
               "name": "timeout",
@@ -1770,7 +1771,12 @@
             {
               "name": "credentials",
               "long": "credential",
-              "type": "Vec\u003cString\u003e"
+              "type": "Vec\u003cString\u003e",
+              "conflicts_with": [
+                "from_existing",
+                "from_gcloud_adc",
+                "runtime_credentials"
+              ]
             },
             {
               "name": "from_gcloud_adc",
@@ -1781,7 +1787,8 @@
                 "credentials",
                 "runtime_credentials",
                 "from_oidc_token"
-              ]
+              ],
+              "group": "cred_source"
             },
             {
               "name": "from_oidc_token",
@@ -1791,7 +1798,8 @@
                 "from_existing",
                 "from_gcloud_adc",
                 "runtime_credentials"
-              ]
+              ],
+              "group": "cred_source"
             },
             {
               "name": "runtime_credentials",
@@ -2303,7 +2311,10 @@
             {
               "name": "credentials",
               "long": "credential",
-              "type": "Vec\u003cString\u003e"
+              "type": "Vec\u003cString\u003e",
+              "conflicts_with": [
+                "from_existing"
+              ]
             },
             {
               "name": "config",

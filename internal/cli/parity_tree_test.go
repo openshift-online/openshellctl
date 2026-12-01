@@ -12,19 +12,19 @@ import (
 
 // upstreamCLITree is the JSON schema produced by hack/parity/extract/.
 type upstreamCLITree struct {
-	Tag         string               `json:"tag"`
-	GlobalFlags []upstreamTreeFlag   `json:"global_flags"`
-	Commands    []upstreamTreeCmd    `json:"commands"`
+	Tag         string             `json:"tag"`
+	GlobalFlags []upstreamTreeFlag `json:"global_flags"`
+	Commands    []upstreamTreeCmd  `json:"commands"`
 }
 
 type upstreamTreeCmd struct {
-	Path        []string            `json:"path"`
-	Name        string              `json:"name"`
-	Aliases     []string            `json:"aliases"`
-	Hidden      bool                `json:"hidden"`
-	Positionals []upstreamTreePos   `json:"positionals"`
-	Flags       []upstreamTreeFlag  `json:"flags"`
-	Children    []upstreamTreeCmd   `json:"children"`
+	Path        []string           `json:"path"`
+	Name        string             `json:"name"`
+	Aliases     []string           `json:"aliases"`
+	Hidden      bool               `json:"hidden"`
+	Positionals []upstreamTreePos  `json:"positionals"`
+	Flags       []upstreamTreeFlag `json:"flags"`
+	Children    []upstreamTreeCmd  `json:"children"`
 }
 
 type upstreamTreeFlag struct {
@@ -111,11 +111,11 @@ var upstreamCommandClassifications = map[string]commandClassification{
 	"rule/history":     {Status: "unimplemented", CardID: "MCS-1682"},
 
 	// Provider commands
-	"provider/create":       {Status: "implemented"},
-	"provider/get":          {Status: "implemented"},
-	"provider/list":         {Status: "implemented"},
-	"provider/update":       {Status: "implemented"},
-	"provider/delete":       {Status: "implemented"},
+	"provider/create":        {Status: "implemented"},
+	"provider/get":           {Status: "implemented"},
+	"provider/list":          {Status: "implemented"},
+	"provider/update":        {Status: "implemented"},
+	"provider/delete":        {Status: "implemented"},
 	"provider/list-profiles": {Status: "unimplemented", CardID: "MCS-1657"},
 
 	// Provider profile subcommands (under provider/profile/)
@@ -183,13 +183,13 @@ var upstreamCommandClassifications = map[string]commandClassification{
 	"service/delete": {Status: "unimplemented", CardID: "MCS-1699"},
 
 	// Top-level leaf commands
-	"status":      {Status: "unimplemented", CardID: "MCS-1711"},
-	"whoami":      {Status: "implemented"},
+	"status":       {Status: "unimplemented", CardID: "MCS-1711"},
+	"whoami":       {Status: "implemented"},
 	"doctor/check": {Status: "unimplemented", CardID: "MCS-1712"},
-	"completions": {Status: "unimplemented", CardID: "MCS-1713"},
+	"completions":  {Status: "unimplemented", CardID: "MCS-1713"},
 	// Excluded commands
 	"term":      {Status: "excluded", DecisionID: "D2"},
-	"ssh-proxy": {Status: "excluded", DecisionID: "D9"},
+	"ssh-proxy": {Status: "unimplemented", CardID: "MCS-1626"},
 }
 
 func loadUpstreamTree(t *testing.T) upstreamCLITree {
@@ -349,6 +349,62 @@ func TestParityTree_OpenshellctlOnlyCommandsRegistered(t *testing.T) {
 		}
 		t.Errorf("openshellctl command %q is not upstream and not in extension list", path)
 	}
+}
+
+// findUpstreamLeaf returns the upstream command at the given path, or nil.
+func findUpstreamLeaf(cmds []upstreamTreeCmd, target string) *upstreamTreeCmd {
+	for i, cmd := range cmds {
+		if strings.Join(cmd.Path, "/") == target {
+			return &cmds[i]
+		}
+		if found := findUpstreamLeaf(cmd.Children, target); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// TestParityTree_ImplementedCommandFlagsExist verifies that every non-hidden
+// upstream flag exists on the cobra command for implemented commands. Missing
+// flags are logged (not failed) until the command reaches full flag parity.
+func TestParityTree_ImplementedCommandFlagsExist(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	globalFlags := map[string]bool{}
+	for _, gf := range tree.GlobalFlags {
+		if gf.Long != "" {
+			globalFlags[gf.Long] = true
+		}
+	}
+
+	var missing int
+	for path, class := range upstreamCommandClassifications {
+		if class.Status != "implemented" {
+			continue
+		}
+		cobraCmd, ok := cobraTree[path]
+		if !ok {
+			continue
+		}
+		upstream := findUpstreamLeaf(tree.Commands, path)
+		if upstream == nil {
+			continue
+		}
+		for _, uf := range upstream.Flags {
+			if uf.Hidden || uf.Long == "help" || globalFlags[uf.Long] {
+				continue
+			}
+			if cobraCmd.Flags().Lookup(uf.Long) == nil && cobraCmd.InheritedFlags().Lookup(uf.Long) == nil {
+				t.Logf("command %q: upstream flag --%s not found on cobra command", path, uf.Long)
+				missing++
+			}
+		}
+	}
+	t.Logf("Flag parity: %d upstream flags missing from implemented commands", missing)
 }
 
 // TestParityTree_LeafCount validates the expected number of upstream leaf commands.
