@@ -20,9 +20,10 @@ if [[ $# -lt 1 ]]; then
   exit 2
 fi
 
-src="$1"
-
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Resolve src to an absolute path before any cd.
+src="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 pin_file="${repo_root}/hack/openshell-pin"
 
 # Resolve tag: arg 2 > UPSTREAM_TAG env > line 1 of hack/openshell-pin.
@@ -58,7 +59,7 @@ tmpfile="$(mktemp)"
 trap 'rm -f "${tmpfile}"' EXIT
 
 echo "verify-parity: extracting CLI tree from ${src} (tag ${pin_tag})..."
-if ! go run "${repo_root}/hack/parity/extract/" --tag "${pin_tag}" "${src}" > "${tmpfile}" 2>&1; then
+if ! (cd "${repo_root}" && go run ./hack/parity/extract/ --tag "${pin_tag}" "${src}") > "${tmpfile}" 2>&1; then
   echo "verify-parity: extractor failed — go run ./hack/parity/extract/ exited non-zero" >&2
   cat "${tmpfile}" >&2
   exit 1
