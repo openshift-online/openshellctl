@@ -10,8 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openshift-online/openshellctl/internal/parity"
 	"github.com/spf13/cobra"
+
+	"github.com/openshift-online/openshellctl/internal/parity"
 )
 
 func loadUpstreamTree(t *testing.T) upstreamCLITree {

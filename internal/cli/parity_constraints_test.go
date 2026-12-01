@@ -4,8 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openshift-online/openshellctl/internal/parity"
 	"github.com/spf13/viper"
+
+	"github.com/openshift-online/openshellctl/internal/parity"
 )
 
 // TestParityTree_ImplementedFlagConflicts checks that upstream conflicts_with
