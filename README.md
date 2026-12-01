@@ -660,7 +660,7 @@ Example of the new JSON shape (abbreviated, one sandbox):
       "id": "sb-abc123",
       "labels": {},
       "name": "dev-workspace",
-      "phase": "Running",
+      "phase": "Ready",
       "resource_version": 42,
       "workspace": "default"
     }
