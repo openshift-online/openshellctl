@@ -327,6 +327,258 @@ func TestRenderProvider_JSON(t *testing.T) {
 	}
 }
 
+func jsonRoundTripAny(t *testing.T, v any) any {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("jsonRoundTripAny marshal: %v", err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var out any
+	if err := dec.Decode(&out); err != nil {
+		t.Fatalf("jsonRoundTripAny decode: %v", err)
+	}
+	return out
+}
+
+// decodeProviderGet decodes the output of RenderProvider into a map[string]any
+// using either JSON or YAML, then normalises through a JSON round-trip so both
+// formats produce identical Go values for DeepEqual.
+func decodeProviderGet(t *testing.T, raw string, format Format) map[string]any {
+	t.Helper()
+	var m map[string]any
+	switch format {
+	case FormatJSON:
+		dec := json.NewDecoder(strings.NewReader(raw))
+		dec.UseNumber()
+		if err := dec.Decode(&m); err != nil {
+			t.Fatalf("JSON decode: %v\n%s", err, raw)
+		}
+	case FormatYAML:
+		if err := yamlv3.Unmarshal([]byte(raw), &m); err != nil {
+			t.Fatalf("YAML decode: %v\n%s", err, raw)
+		}
+	default:
+		t.Fatalf("unsupported format %q", format)
+	}
+	return jsonRoundTrip(t, m)
+}
+
+func TestRenderProvider_KeyNamesOnly(t *testing.T) {
+	tests := []struct {
+		name     string
+		provider *types.Provider
+		check    func(t *testing.T, m map[string]any, raw string)
+	}{
+		{
+			name: "config_keys_not_values",
+			provider: &types.Provider{
+				ID:              "prov-cfg",
+				Name:            "cfg-test",
+				Workspace:       "default",
+				Type:            "openai",
+				ResourceVersion: 1,
+				CreatedAt:       time.Date(2026, 11, 15, 10, 30, 0, 0, time.UTC),
+				Spec: types.ProviderSpec{
+					Credentials: map[string]string{"api_key": "SECRETVALUE"},
+					Config:      map[string]string{"model": "CONFIGVALUE"},
+				},
+			},
+			check: func(t *testing.T, m map[string]any, raw string) {
+				t.Helper()
+				credKeys, ok := m["credential_keys"].([]any)
+				if !ok {
+					t.Fatalf("credential_keys is %T, want []any", m["credential_keys"])
+				}
+				if !reflect.DeepEqual(credKeys, []any{"api_key"}) {
+					t.Errorf("credential_keys = %v, want [api_key]", credKeys)
+				}
+				cfgKeys, ok := m["config_keys"].([]any)
+				if !ok {
+					t.Fatalf("config_keys missing or wrong type %T", m["config_keys"])
+				}
+				if !reflect.DeepEqual(cfgKeys, []any{"model"}) {
+					t.Errorf("config_keys = %v, want [model]", cfgKeys)
+				}
+				if _, hasConfig := m["config"]; hasConfig {
+					t.Errorf("key %q must not be present (use config_keys instead)", "config")
+				}
+				if strings.Contains(raw, "CONFIGVALUE") {
+					t.Errorf("config value leaked into output")
+				}
+				if strings.Contains(raw, "SECRETVALUE") {
+					t.Errorf("credential value leaked into output")
+				}
+			},
+		},
+		{
+			name: "credential_keys_from_handles",
+			provider: &types.Provider{
+				ID:              "prov-handles",
+				Name:            "handles-test",
+				Workspace:       "default",
+				Type:            "azure",
+				ResourceVersion: 2,
+				CreatedAt:       time.Date(2026, 11, 15, 10, 30, 0, 0, time.UTC),
+				Spec: types.ProviderSpec{
+					Credentials: map[string]string{"client_secret": "s"},
+					CredentialHandles: map[string]types.CredentialHandle{
+						"tenant_id": {Driver: "vault", Handle: "h1"},
+					},
+				},
+			},
+			check: func(t *testing.T, m map[string]any, _ string) {
+				t.Helper()
+				credKeys, ok := m["credential_keys"].([]any)
+				if !ok {
+					t.Fatalf("credential_keys is %T, want []any", m["credential_keys"])
+				}
+				if !reflect.DeepEqual(credKeys, []any{"client_secret", "tenant_id"}) {
+					t.Errorf("credential_keys = %v, want [client_secret tenant_id]", credKeys)
+				}
+			},
+		},
+		{
+			name: "minimal_exactly_five_keys",
+			provider: &types.Provider{
+				ID:        "prov-min",
+				Name:      "minimal",
+				Workspace: "default",
+				Type:      "custom",
+				Spec:      types.ProviderSpec{},
+			},
+			check: func(t *testing.T, m map[string]any, _ string) {
+				t.Helper()
+				wantKeys := map[string]bool{
+					"id": true, "name": true, "workspace": true,
+					"type": true, "credential_keys": true,
+				}
+				if len(m) != len(wantKeys) {
+					t.Errorf("got %d keys %v, want exactly %d: %v", len(m), mapKeys(m), len(wantKeys), wantKeys)
+				}
+				for k := range wantKeys {
+					if _, ok := m[k]; !ok {
+						t.Errorf("missing required key %q", k)
+					}
+				}
+				for k := range m {
+					if !wantKeys[k] {
+						t.Errorf("unexpected key %q in minimal provider", k)
+					}
+				}
+				credKeys, ok := m["credential_keys"].([]any)
+				if !ok {
+					t.Fatalf("credential_keys is %T, want []any", m["credential_keys"])
+				}
+				if credKeys == nil || len(credKeys) != 0 {
+					t.Errorf("credential_keys = %v (nil=%v), want non-nil empty slice", credKeys, credKeys == nil)
+				}
+			},
+		},
+		{
+			name: "fully_populated",
+			provider: &types.Provider{
+				ID:              "prov-full",
+				Name:            "full-provider",
+				Workspace:       "prod",
+				Type:            "azure",
+				Labels:          map[string]string{"env": "prod", "team": "sre"},
+				CreatedAt:       time.Date(2026, 11, 15, 10, 30, 0, 0, time.UTC),
+				ResourceVersion: 7,
+				Spec: types.ProviderSpec{
+					Credentials: map[string]string{"api_key": "sk-secret"},
+					CredentialHandles: map[string]types.CredentialHandle{
+						"z_handle": {Driver: "vault", Handle: "h1"},
+					},
+					Config:              map[string]string{"model": "gpt-4", "region": "us-east"},
+					CredentialExpiresAt: map[string]time.Time{"api_key": time.UnixMilli(1700000000000)},
+				},
+			},
+			check: func(t *testing.T, m map[string]any, _ string) {
+				t.Helper()
+				for _, k := range []string{
+					"id", "name", "workspace", "type", "credential_keys",
+					"config_keys", "labels", "resource_version", "created_at",
+					"credential_expires_at_ms",
+				} {
+					if _, ok := m[k]; !ok {
+						t.Errorf("missing key %q in fully populated provider", k)
+					}
+				}
+				if _, hasConfig := m["config"]; hasConfig {
+					t.Errorf("key %q must not be present", "config")
+				}
+			},
+		},
+		{
+			name: "get_equals_list_element",
+			provider: &types.Provider{
+				ID:              "prov-eq",
+				Name:            "eq-test",
+				Workspace:       "default",
+				Type:            "openai",
+				Labels:          map[string]string{"env": "dev"},
+				CreatedAt:       time.Date(2026, 11, 15, 10, 30, 0, 0, time.UTC),
+				ResourceVersion: 3,
+				Spec: types.ProviderSpec{
+					Credentials: map[string]string{"api_key": "sk-xxx"},
+					Config:      map[string]string{"model": "gpt-4"},
+				},
+			},
+			check: nil, // checked by the get-vs-list comparison below
+		},
+	}
+
+	for _, format := range []Format{FormatJSON, FormatYAML} {
+		for _, tt := range tests {
+			t.Run(string(format)+"/"+tt.name, func(t *testing.T) {
+				var getB bytes.Buffer
+				if err := RenderProvider(&getB, tt.provider, format); err != nil {
+					t.Fatal(err)
+				}
+				raw := getB.String()
+				m := decodeProviderGet(t, raw, format)
+
+				if tt.check != nil {
+					tt.check(t, m, raw)
+				}
+
+				if tt.name == "get_equals_list_element" {
+					var listB bytes.Buffer
+					if err := RenderProviders(&listB, []*types.Provider{tt.provider}, format); err != nil {
+						t.Fatal(err)
+					}
+					listRaw := listB.String()
+					var listEnv map[string]any
+					switch format {
+					case FormatJSON:
+						dec := json.NewDecoder(strings.NewReader(listRaw))
+						dec.UseNumber()
+						if err := dec.Decode(&listEnv); err != nil {
+							t.Fatalf("list JSON decode: %v", err)
+						}
+					case FormatYAML:
+						if err := yamlv3.Unmarshal([]byte(listRaw), &listEnv); err != nil {
+							t.Fatalf("list YAML decode: %v", err)
+						}
+					}
+					listEnv = jsonRoundTrip(t, listEnv)
+					providers, ok := listEnv["providers"].([]any)
+					if !ok || len(providers) != 1 {
+						t.Fatalf("providers = %v (%T), want 1-element sequence", listEnv["providers"], listEnv["providers"])
+					}
+					listItem := jsonRoundTripAny(t, providers[0])
+					getItem := jsonRoundTripAny(t, m)
+					if !reflect.DeepEqual(getItem, listItem) {
+						t.Errorf("provider get != provider list element\nget:  %v\nlist: %v", getItem, listItem)
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestRenderProviderNames(t *testing.T) {
 	var b bytes.Buffer
 	providers := []*types.Provider{prov("gh", "github"), prov("s3", "s3")}
