@@ -57,6 +57,10 @@
     "list": [
       {"long": "limit", "type": "int", "default": "100", "note": "openshellctl page-size hint; upstream uses --page-size/--page-token for single-page pagination, openshellctl's ListAll follows all pages so --limit controls the per-page batch size"}
     ],
+    "logs": [
+      {"long": "n", "short": "n", "type": "uint32", "default": "200", "note": "upstream declares short -n only (no long); openshellctl exposes --n as a long flag extension"},
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
     "provider list": [
       {"long": "limit", "type": "int", "default": "100", "note": "openshellctl page-size hint; upstream uses --page-size/--page-token, openshellctl's ListAll follows all pages so --limit controls the per-page batch size"}
     ]

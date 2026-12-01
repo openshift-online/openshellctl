@@ -670,6 +670,12 @@ func TestParityTree_ImplementedCommandFlagsExist(t *testing.T) {
 			if uf.Hidden || uf.Long == "help" || globalFlags[uf.Long] {
 				continue
 			}
+			if uf.Long == "" {
+				if uf.Short != "" {
+					t.Logf("command %q: upstream short-only flag -%s (no long) — skipped from long-flag parity check", path, uf.Short)
+				}
+				continue
+			}
 			if cobraCmd.Flags().Lookup(uf.Long) == nil && cobraCmd.InheritedFlags().Lookup(uf.Long) == nil {
 				if cardID, ok := knownFlagGaps[path][uf.Long]; ok {
 					t.Logf("command %q: upstream flag --%s not yet implemented (tracked by %s)", path, uf.Long, cardID)
