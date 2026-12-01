@@ -675,8 +675,19 @@ func TestParityTree_Summary(t *testing.T) {
 		implemented, unimplemented, excluded, implemented+unimplemented+excluded)
 }
 
+// knownPositionalGaps lists implemented commands whose upstream positional
+// args are not yet validated by cobra, keyed by command path → card ID.
+//
+//nolint:gochecknoglobals // test classification data
+var knownPositionalGaps = map[string]string{
+	"sandbox/exec":   "MCS-1628",
+	"sandbox/delete": "MCS-1629",
+	"sandbox/create": "MCS-1629",
+}
+
 // TestParityTree_ImplementedCommandPositionals checks that upstream positional
-// arguments are present on implemented cobra commands.
+// arguments are present on implemented cobra commands. Commands without an
+// Args validator whose positionals are not in knownPositionalGaps fail.
 func TestParityTree_ImplementedCommandPositionals(t *testing.T) {
 	tree := loadUpstreamTree(t)
 	viper.Reset()
@@ -684,7 +695,7 @@ func TestParityTree_ImplementedCommandPositionals(t *testing.T) {
 	root := NewRootCommand()
 	cobraTree := collectCobraTree(root)
 
-	var total, withPositionals int
+	var matched, known, unknown int
 	for path, class := range upstreamCommandClassifications {
 		if class.Status != "implemented" {
 			continue
@@ -693,18 +704,23 @@ func TestParityTree_ImplementedCommandPositionals(t *testing.T) {
 		if upstream == nil || len(upstream.Positionals) == 0 {
 			continue
 		}
-		total++
 		cobraCmd, ok := cobraTree[path]
 		if !ok {
 			continue
 		}
 		if cobraCmd.Args != nil || cobraCmd.ValidArgsFunction != nil {
-			withPositionals++
+			matched++
+			continue
+		}
+		if cardID, ok := knownPositionalGaps[path]; ok {
+			t.Logf("command %q: upstream has %d positional(s) but cobra has no Args validator (tracked by %s)", path, len(upstream.Positionals), cardID)
+			known++
 		} else {
-			t.Logf("command %q: upstream has %d positional(s) but cobra has no Args validator", path, len(upstream.Positionals))
+			t.Errorf("command %q: upstream has %d positional(s) but cobra has no Args validator — add to knownPositionalGaps or implement it", path, len(upstream.Positionals))
+			unknown++
 		}
 	}
-	t.Logf("Positional parity: %d/%d implemented commands with upstream positionals have Args validators", withPositionals, total)
+	t.Logf("Positional parity: %d validated, %d known gaps, %d unknown gaps", matched, known, unknown)
 }
 
 // knownShortFlagGaps lists upstream short-flag mismatches that are not yet
