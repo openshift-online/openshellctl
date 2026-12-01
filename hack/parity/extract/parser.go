@@ -593,10 +593,11 @@ func findUnquotedClosingBracket(s string) int {
 // parseCommandAttrs extracts aliases, hidden, and arg groups from #[command(...)] attributes.
 func parseCommandAttrs(attrs []string) (aliases []string, hidden bool, argGroups []ArgGroup) {
 	for _, attr := range attrs {
-		if !strings.HasPrefix(attr, "command(") {
+		inner, ok := strings.CutPrefix(attr, "command(")
+		if !ok {
 			continue
 		}
-		inner := attr[8 : len(attr)-1]
+		inner, _ = strings.CutSuffix(inner, ")")
 
 		// aliases
 		for _, prefix := range []string{"alias", "visible_alias"} {
@@ -634,16 +635,15 @@ func parseCommandAttrs(attrs []string) (aliases []string, hidden bool, argGroups
 func parseArgGroupDecl(s string) (ArgGroup, bool) {
 	var ag ArgGroup
 
-	nameStart := strings.Index(s, "ArgGroup::new(\"")
-	if nameStart < 0 {
+	_, after, found := strings.Cut(s, `ArgGroup::new("`)
+	if !found {
 		return ag, false
 	}
-	nameStart += len("ArgGroup::new(\"")
-	nameEnd := strings.Index(s[nameStart:], "\"")
-	if nameEnd < 0 {
+	name, _, found := strings.Cut(after, `"`)
+	if !found {
 		return ag, false
 	}
-	ag.Name = s[nameStart : nameStart+nameEnd]
+	ag.Name = name
 
 	if strings.Contains(s, ".required(true)") {
 		ag.Required = true
@@ -652,18 +652,14 @@ func parseArgGroupDecl(s string) (ArgGroup, bool) {
 		ag.Multiple = true
 	}
 
-	argsIdx := strings.Index(s, ".args([")
-	if argsIdx >= 0 {
-		argsStart := argsIdx + len(".args([")
-		argsEnd := strings.Index(s[argsStart:], "])")
-		if argsEnd >= 0 {
-			argsList := s[argsStart : argsStart+argsEnd]
-			for _, item := range strings.Split(argsList, ",") {
-				item = strings.TrimSpace(item)
-				item = strings.Trim(item, "\"")
-				if item != "" {
-					ag.Args = append(ag.Args, item)
-				}
+	_, argsBody, found := strings.Cut(s, ".args([")
+	if found {
+		argsList, _, _ := strings.Cut(argsBody, "])")
+		for _, item := range strings.Split(argsList, ",") {
+			item = strings.TrimSpace(item)
+			item = strings.Trim(item, "\"")
+			if item != "" {
+				ag.Args = append(ag.Args, item)
 			}
 		}
 	}
@@ -952,10 +948,9 @@ func extractAttrCharValue(attrs, key string) string {
 		if name != key {
 			continue
 		}
-		if idx := strings.Index(part, "'"); idx >= 0 {
-			end := strings.Index(part[idx+1:], "'")
-			if end >= 0 {
-				return part[idx+1 : idx+1+end]
+		if _, after, ok := strings.Cut(part, "'"); ok {
+			if val, _, ok := strings.Cut(after, "'"); ok {
+				return val
 			}
 		}
 		return extractQuoted(part)
@@ -966,15 +961,17 @@ func extractAttrCharValue(attrs, key string) string {
 // extractAttrValue extracts a raw value (may not be quoted).
 func extractAttrValue(attrs, key string) string {
 	for _, part := range splitAttrParts(attrs) {
-		parts := strings.SplitN(part, "=", 2)
-		name := strings.TrimSpace(parts[0])
-		if name != key || len(parts) < 2 {
+		name, rest, hasSep := strings.Cut(part, "=")
+		name = strings.TrimSpace(name)
+		if name != key || !hasSep {
 			continue
 		}
-		val := strings.TrimSpace(parts[1])
-		// Strip quotes if present
-		if len(val) >= 2 && (val[0] == '"' || val[0] == '\'') {
-			val = val[1 : len(val)-1]
+		val := strings.TrimSpace(rest)
+		for _, q := range []string{`"`, `'`} {
+			if after, ok := strings.CutPrefix(val, q); ok {
+				val, _ = strings.CutSuffix(after, q)
+				break
+			}
 		}
 		return val
 	}
@@ -1008,10 +1005,9 @@ func extractAttrList(attrs, key string) []string {
 
 // extractQuoted returns the first quoted string found in s.
 func extractQuoted(s string) string {
-	if idx := strings.Index(s, "\""); idx >= 0 {
-		end := strings.Index(s[idx+1:], "\"")
-		if end >= 0 {
-			return s[idx+1 : idx+1+end]
+	if _, after, ok := strings.Cut(s, `"`); ok {
+		if val, _, ok := strings.Cut(after, `"`); ok {
+			return val
 		}
 	}
 	return ""
@@ -1019,8 +1015,9 @@ func extractQuoted(s string) string {
 
 // extractInnerType extracts the inner type from Option<T> or the bare type.
 func extractInnerType(t string) string {
-	if strings.HasPrefix(t, "Option<") {
-		return t[7 : len(t)-1]
+	if inner, ok := strings.CutPrefix(t, "Option<"); ok {
+		inner, _ = strings.CutSuffix(inner, ">")
+		return inner
 	}
 	return t
 }

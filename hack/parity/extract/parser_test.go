@@ -698,6 +698,89 @@ func TestExtractTupleType(t *testing.T) {
 	}
 }
 
+func TestParseCommandAttrs_EdgeCases(t *testing.T) {
+	tests := []struct {
+		name        string
+		attrs       []string
+		wantAliases []string
+		wantHidden  bool
+	}{
+		{
+			name:        "normal command with alias",
+			attrs:       []string{`command(alias = "sb")`},
+			wantAliases: []string{"sb"},
+		},
+		{
+			name:       "hidden command",
+			attrs:      []string{`command(hidden = true)`},
+			wantHidden: true,
+		},
+		{
+			name:  "malformed attr missing closing paren",
+			attrs: []string{"command("},
+		},
+		{
+			name:  "bare command keyword",
+			attrs: []string{"command"},
+		},
+		{
+			name:  "empty command parens",
+			attrs: []string{"command()"},
+		},
+		{
+			name:  "non-command attr ignored",
+			attrs: []string{"arg(long)"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			aliases, hidden, _ := parseCommandAttrs(tt.attrs)
+			if len(aliases) != len(tt.wantAliases) {
+				t.Errorf("aliases = %v, want %v", aliases, tt.wantAliases)
+			}
+			if hidden != tt.wantHidden {
+				t.Errorf("hidden = %v, want %v", hidden, tt.wantHidden)
+			}
+		})
+	}
+}
+
+func TestExtractInnerType_EdgeCases(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"Option<String>", "String"},
+		{"Vec<String>", "Vec<String>"},
+		{"String", "String"},
+		{"Option<>", ""},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		got := extractInnerType(tt.in)
+		if got != tt.want {
+			t.Errorf("extractInnerType(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestExtractAttrValue_EdgeCases(t *testing.T) {
+	tests := []struct {
+		attrs, key, want string
+	}{
+		{`default_value_t = OutputFormat::Table`, "default_value_t", "OutputFormat::Table"},
+		{`default_value_t`, "default_value_t", ""},
+		{`long = "env"`, "long", "env"},
+		{`long`, "long", ""},
+		{``, "long", ""},
+	}
+	for _, tt := range tests {
+		got := extractAttrValue(tt.attrs, tt.key)
+		if got != tt.want {
+			t.Errorf("extractAttrValue(%q, %q) = %q, want %q", tt.attrs, tt.key, got, tt.want)
+		}
+	}
+}
+
 func TestNormaliseEnumDefault(t *testing.T) {
 	tests := []struct {
 		in, want string
