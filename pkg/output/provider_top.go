@@ -85,17 +85,29 @@ func renderProvidersTable(w io.Writer, providers []*types.Provider) error {
 
 func renderProviderTable(w io.Writer, p *types.Provider) error {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Name:      %s\n", p.Name)
-	fmt.Fprintf(&b, "Type:      %s\n", p.Type)
-	fmt.Fprintf(&b, "Workspace: %s\n", p.Workspace)
-	fmt.Fprintf(&b, "Created:   %s\n", formatCreatedAt(p.CreatedAt))
-	fmt.Fprintf(&b, "Credential keys: %s\n", strings.Join(sortedStringKeys(p.Spec.Credentials), ", "))
-	fmt.Fprintf(&b, "Config:\n")
-	for _, k := range sortedStringKeys(p.Spec.Config) {
-		fmt.Fprintf(&b, "  %s: %s\n", k, p.Spec.Config[k])
+	b.WriteString("Provider:\n\n")
+	fmt.Fprintf(&b, "  Id: %s\n", p.ID)
+	fmt.Fprintf(&b, "  Name: %s\n", p.Name)
+	fmt.Fprintf(&b, "  Type: %s\n", p.Type)
+	if len(p.Labels) > 0 {
+		labels := make([]string, 0, len(p.Labels))
+		for _, k := range sortedStringKeys(p.Labels) {
+			labels = append(labels, k+"="+p.Labels[k])
+		}
+		fmt.Fprintf(&b, "  Labels: %s\n", strings.Join(labels, ", "))
 	}
+	fmt.Fprintf(&b, "  Resource version: %d\n", p.ResourceVersion)
+	fmt.Fprintf(&b, "  Credential keys: %s\n", joinOrNone(providerCredentialKeys(p)))
+	fmt.Fprintf(&b, "  Config keys: %s\n", joinOrNone(sortedStringKeys(p.Spec.Config)))
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+func joinOrNone(keys []string) string {
+	if len(keys) == 0 {
+		return "<none>"
+	}
+	return strings.Join(keys, ", ")
 }
 
 func renderProvidersJSON(w io.Writer, providers []*types.Provider) error {

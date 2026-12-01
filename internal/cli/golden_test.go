@@ -241,11 +241,6 @@ var knownGoldenGaps = map[string]string{
 	// provider list: JSON/YAML key set and ordering differ.
 	"upstream_provider_list.json": "MCS-1631",
 	"upstream_provider_list.yaml": "MCS-1631",
-
-	// provider get table: layout differs (upstream uses "Provider:\n\n  Id:"
-	// block; openshellctl uses "Name:      ..." flat layout) and upstream
-	// omits credential/config values, showing only key names.
-	"upstream_provider_get.table": "MCS-1631",
 }
 
 // --- Golden test driver ---
@@ -395,7 +390,8 @@ func runGolden(t *testing.T, tc goldenCase) {
 	}
 
 	equal, cmpErr := goldenOutputsEqual(tc.GoldenFile, []byte(out), want)
-	if cmpErr != nil {
+	switch {
+	case cmpErr != nil:
 		gapCard, isGap := knownGoldenGaps[tc.GoldenFile]
 		if isDerived && isGap {
 			t.Logf("known gap %s (%s): output differs from upstream-derived golden (comparison error: %v)", tc.GoldenFile, gapCard, cmpErr)
@@ -403,7 +399,7 @@ func runGolden(t *testing.T, tc goldenCase) {
 		}
 		t.Errorf("output mismatch for %s (comparison error: %v)\n--- want (golden) ---\n%s\n--- got ---\n%s",
 			goldenPath, cmpErr, string(want), out)
-	} else if !equal {
+	case !equal:
 		gapCard, isGap := knownGoldenGaps[tc.GoldenFile]
 		if isDerived && isGap {
 			t.Logf("known gap %s (%s): output differs from upstream-derived golden", tc.GoldenFile, gapCard)
@@ -411,7 +407,7 @@ func runGolden(t *testing.T, tc goldenCase) {
 		}
 		t.Errorf("output mismatch for %s\n--- want (golden) ---\n%s\n--- got ---\n%s",
 			goldenPath, string(want), out)
-	} else if isDerived {
+	case isDerived:
 		if gapCard, isGap := knownGoldenGaps[tc.GoldenFile]; isGap {
 			t.Errorf("gap %s (%s) is listed in knownGoldenGaps but output now matches — remove it", tc.GoldenFile, gapCard)
 		}
