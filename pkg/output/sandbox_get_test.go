@@ -223,10 +223,8 @@ func TestRenderSandboxGetTable_LabelsAndAnnotations(t *testing.T) {
 				if aIdx < 0 || zIdx < 0 || aIdx > zIdx {
 					t.Errorf("labels not sorted correctly:\n%s", got)
 				}
-			} else {
-				if strings.Contains(got, "Labels:") {
-					t.Errorf("should not have Labels heading:\n%s", got)
-				}
+			} else if strings.Contains(got, "Labels:") {
+				t.Errorf("should not have Labels heading:\n%s", got)
 			}
 
 			if tt.wantAnnos {
@@ -238,10 +236,8 @@ func TestRenderSandboxGetTable_LabelsAndAnnotations(t *testing.T) {
 				if aIdx < 0 || bIdx < 0 || aIdx > bIdx {
 					t.Errorf("annotations not sorted correctly:\n%s", got)
 				}
-			} else {
-				if strings.Contains(got, "Annotations:") {
-					t.Errorf("should not have Annotations heading:\n%s", got)
-				}
+			} else if strings.Contains(got, "Annotations:") {
+				t.Errorf("should not have Annotations heading:\n%s", got)
 			}
 		})
 	}

@@ -270,6 +270,56 @@ func RenderSandboxGetTable(w io.Writer, s *types.Sandbox, cfg *types.SandboxConf
 	return err
 }
 
+// sandboxDetailMap builds the full 25-key map for sandbox get json/yaml
+// (sandbox_detail_to_json, upstream v0.1.10, run.rs:3367-3390). It includes
+// everything sandboxMap returns plus 8 detail keys.
+func sandboxDetailMap(s *types.Sandbox, cfg *types.SandboxConfig, policyJSON any) map[string]any {
+	m := sandboxMap(s)
+	m["restart_policy"] = RestartPolicyName(s.Spec.RestartPolicy)
+	// The Go SDK does not expose the main process instance id.
+	m["main_process_instance_id"] = ""
+	m["restart_count"] = s.Status.RestartCount
+	m["next_restart_at_ms"] = s.Status.NextRestartAtMs
+	m["main_process_started_at_ms"] = s.Status.MainProcessStartedAtMs
+
+	policySource := "sandbox"
+	if cfg != nil && cfg.PolicySource == types.PolicySourceGlobal {
+		policySource = "global"
+	}
+	m["policy_source"] = policySource
+
+	if rev, ok := ConfigRevision(cfg); ok {
+		m["revision"] = rev
+	} else {
+		m["revision"] = nil
+	}
+
+	m["policy"] = policyJSON
+	return m
+}
+
+// RenderSandboxDetailJSON writes the sandbox get JSON view (sandbox_detail_to_json).
+// A nil cfg is treated as an empty config. policyJSON is the JSON-compatible
+// policy value from policyyaml.ToJSONValue (nil when no policy is set).
+func RenderSandboxDetailJSON(w io.Writer, s *types.Sandbox, cfg *types.SandboxConfig, policyJSON any) error {
+	data, err := marshalSortedJSON(sandboxDetailMap(s, cfg, policyJSON))
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
+}
+
+// RenderSandboxDetailYAML writes the sandbox get YAML view.
+func RenderSandboxDetailYAML(w io.Writer, s *types.Sandbox, cfg *types.SandboxConfig, policyJSON any) error {
+	data, err := yaml.Marshal(sandboxDetailMap(s, cfg, policyJSON))
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
+}
+
 func orUnknown(s string) string {
 	if s == "" {
 		return "unknown"

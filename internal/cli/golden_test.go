@@ -223,12 +223,7 @@ func fixtureProviderToType(fp *fixtureProvider) *types.Provider {
 // knownGoldenGaps maps derived golden file names to the Jira card that owns
 // the fix. The test allows the mismatch only while the gap persists and fails
 // when it no longer differs (so the entry can be removed).
-var knownGoldenGaps = map[string]string{
-	// sandbox get json: missing 19 keys from sandbox_to_json +
-	// sandbox_detail_to_json; policy_source/revision/policy need
-	// GetSandboxConfig RPC not yet wired.
-	"upstream_sandbox_get.json": "MCS-1631",
-}
+var knownGoldenGaps = map[string]string{}
 
 // --- Golden test driver ---
 

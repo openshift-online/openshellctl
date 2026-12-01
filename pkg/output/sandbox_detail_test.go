@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"runtime"
 	"testing"
+	"time"
 
 	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 	yamlv3 "go.yaml.in/yaml/v3"
@@ -21,6 +22,7 @@ func goldenFixtureSandbox() *types.Sandbox {
 		ID:              "sb-abc123",
 		Name:            "dev-workspace",
 		Workspace:       "default",
+		CreatedAt:       time.Date(2026, 11, 15, 10, 30, 0, 0, time.UTC),
 		Labels:          map[string]string{"env": "development"},
 		Annotations:     map[string]string{},
 		ResourceVersion: 0,

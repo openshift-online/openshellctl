@@ -9,6 +9,7 @@ import (
 	"github.com/openshift-online/openshellctl/pkg/gateway"
 	"github.com/openshift-online/openshellctl/pkg/gatewayconfig"
 	"github.com/openshift-online/openshellctl/pkg/output"
+	"github.com/openshift-online/openshellctl/pkg/policyyaml"
 )
 
 func newSandboxGetCommand() *cobra.Command {
@@ -108,10 +109,17 @@ func renderSandbox(cmd *cobra.Command, sb *types.Sandbox, cfg *types.SandboxConf
 	out := cmd.OutOrStdout()
 	switch format {
 	case "json":
-		return output.RenderSandboxJSON(out, sb)
+		return output.RenderSandboxDetailJSON(out, sb, cfg, policyJSONValue(cfg))
 	case "yaml":
-		return output.RenderSandboxYAML(out, sb)
+		return output.RenderSandboxDetailYAML(out, sb, cfg, policyJSONValue(cfg))
 	default:
 		return output.RenderSandboxGetTable(out, sb, cfg)
 	}
+}
+
+func policyJSONValue(cfg *types.SandboxConfig) any {
+	if cfg == nil || cfg.Policy == nil {
+		return nil
+	}
+	return policyyaml.ToJSONValue(cfg.Policy)
 }
