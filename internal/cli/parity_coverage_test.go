@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -315,6 +317,36 @@ func TestParityTree_CobraFlagsAreDocumented(t *testing.T) {
 		})
 	}
 	t.Logf("Reverse flag parity: %d documented, %d undocumented", documented, undocumented)
+}
+
+// TestExtensionKeys_ValidPaths verifies that every key in the "subcommands"
+// section of openshellctl_extensions.json is a slash-separated path that
+// corresponds to a real cobra command.
+func TestExtensionKeys_ValidPaths(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	data, err := os.ReadFile("../../hack/parity/openshellctl_extensions.json")
+	if err != nil {
+		t.Fatalf("reading openshellctl_extensions.json: %v", err)
+	}
+	var raw struct {
+		Subcommands map[string]json.RawMessage `json:"subcommands"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatalf("parsing openshellctl_extensions.json: %v", err)
+	}
+
+	for key := range raw.Subcommands {
+		if strings.Contains(key, " ") {
+			t.Errorf("subcommands key %q contains a space — use slash-separated paths", key)
+		}
+		if _, ok := cobraTree[key]; !ok {
+			t.Errorf("subcommands key %q is not a valid cobra command path", key)
+		}
+	}
 }
 
 // TestParityTree_NoStaleKnownFlagGaps ensures every knownFlagGaps entry is

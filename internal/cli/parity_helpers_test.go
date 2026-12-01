@@ -821,6 +821,104 @@ func TestEnforcedMaps_TestFunctionsExist(t *testing.T) {
 	}
 }
 
+// TestExtensionFlagsFor exercises the pure extensionFlagsFor function: exact
+// path match only, no bare-segment fallback, no space-separated keys.
+func TestExtensionFlagsFor(t *testing.T) {
+	byCommand := map[string]map[string]bool{
+		"sandbox/create": {"file": true, "replace": true},
+		"provider list":  {"limit": true},
+	}
+
+	tests := []struct {
+		name string
+		path string
+		want map[string]bool
+	}{
+		{
+			name: "exact path returns its flags",
+			path: "sandbox/create",
+			want: map[string]bool{"file": true, "replace": true},
+		},
+		{
+			name: "different command same last segment returns nothing",
+			path: "provider/create",
+		},
+		{
+			name: "space-separated key not matched by slash path",
+			path: "provider/list",
+		},
+		{
+			name: "unknown path returns nil",
+			path: "sandbox/unknown",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := extensionFlagsFor(tt.path, byCommand)
+			if tt.want == nil {
+				if len(got) > 0 {
+					t.Errorf("extensionFlagsFor(%q) = %v, want nil/empty", tt.path, got)
+				}
+				return
+			}
+			if len(got) != len(tt.want) {
+				t.Errorf("extensionFlagsFor(%q) has %d entries, want %d", tt.path, len(got), len(tt.want))
+				return
+			}
+			for k := range tt.want {
+				if !got[k] {
+					t.Errorf("extensionFlagsFor(%q) missing key %q", tt.path, k)
+				}
+			}
+		})
+	}
+}
+
+// TestParseExtensionSubcommands exercises the pure parseExtensionSubcommands
+// function: well-formed input returns a map, malformed entries return an error
+// naming the offending key.
+func TestParseExtensionSubcommands(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		wantErr bool
+		errKey  string
+	}{
+		{
+			name:  "well-formed document",
+			input: `{"subcommands": {"sandbox/create": [{"long": "file"}]}}`,
+		},
+		{
+			name:    "malformed entry returns error naming the key",
+			input:   `{"subcommands": {"sandbox/create": {"not": "a list"}}}`,
+			wantErr: true,
+			errKey:  "sandbox/create",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := parseExtensionSubcommands([]byte(tt.input))
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected error, got nil")
+				}
+				if !strings.Contains(err.Error(), tt.errKey) {
+					t.Errorf("error %q does not name key %q", err, tt.errKey)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if result == nil {
+				t.Fatal("expected non-nil result")
+			}
+		})
+	}
+}
+
 // TestClassifyArgGroup_Unit exercises classifyArgGroup with synthetic inputs.
 func TestClassifyArgGroup_Unit(t *testing.T) {
 	mutexCmd := &cobra.Command{Use: "create"}
