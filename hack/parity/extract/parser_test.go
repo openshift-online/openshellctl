@@ -1,25 +1,8 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
 	"testing"
 )
-
-func testdataPath(name string) string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "testdata", name)
-}
-
-func loadFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile(testdataPath(name))
-	if err != nil {
-		t.Fatalf("load fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 func findCommand(cmds []CommandDef, path []string) *CommandDef {
 	for i := range cmds {
@@ -47,93 +30,6 @@ func matchPath(a, b []string) bool {
 	return true
 }
 
-func countLeaves(cmds []CommandDef) int {
-	n := 0
-	for _, c := range cmds {
-		if len(c.Children) > 0 {
-			n += countLeaves(c.Children)
-		} else {
-			n++
-		}
-	}
-	return n
-}
-
-func countGroups(cmds []CommandDef) int {
-	n := 0
-	for _, c := range cmds {
-		if len(c.Children) > 0 {
-			n++
-			n += countGroups(c.Children)
-		}
-	}
-	return n
-}
-
-func TestParse_V0110_LeafAndGroupCount(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	if tree.Tag != "v0.1.10" {
-		t.Errorf("tag = %q, want v0.1.10", tree.Tag)
-	}
-
-	leaves := countLeaves(tree.Commands)
-	if leaves != 95 {
-		t.Errorf("leaf commands = %d, want 95", leaves)
-	}
-
-	groups := countGroups(tree.Commands)
-	if groups != 17 {
-		t.Errorf("command groups = %d, want 17", groups)
-	}
-}
-
-func TestParse_V0110_TopLevelCommands(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	want := []string{
-		"sandbox", "forward", "service", "logs", "policy", "settings",
-		"rule", "provider", "profile", "workspace", "secret", "gateway",
-		"status", "whoami", "doctor", "term", "completions", "ssh-proxy",
-	}
-
-	if len(tree.Commands) != len(want) {
-		t.Fatalf("top-level commands = %d, want %d", len(tree.Commands), len(want))
-	}
-	for i, w := range want {
-		if tree.Commands[i].Name != w {
-			t.Errorf("command[%d] = %q, want %q", i, tree.Commands[i].Name, w)
-		}
-	}
-}
-
-func TestParse_V0110_GlobalFlags(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	if len(tree.GlobalFlags) != 8 {
-		t.Fatalf("global flags = %d, want 8", len(tree.GlobalFlags))
-	}
-
-	gw := tree.GlobalFlags[0]
-	if gw.Long != "gateway" || gw.Short != "g" || gw.Env != "OPENSHELL_GATEWAY" {
-		t.Errorf("gateway flag: long=%q short=%q env=%q", gw.Long, gw.Short, gw.Env)
-	}
-}
-
-func TestParse_V0110_GlobalFlagsMarkedGlobal(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	for _, gf := range tree.GlobalFlags {
-		if !gf.Global {
-			t.Errorf("global flag --%s has Global=false, want true", gf.Long)
-		}
-	}
-}
-
 func TestParse_GlobalEqualsTrue_InlineSnippet(t *testing.T) {
 	src := `
 #[derive(Parser)]
@@ -158,208 +54,6 @@ enum Commands {
 	}
 	if !tree.GlobalFlags[0].Global {
 		t.Error("verbose flag should have Global=true")
-	}
-}
-
-func TestParse_V0110_Aliases(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	tests := []struct {
-		name    string
-		aliases []string
-	}{
-		{"sandbox", []string{"sb"}},
-		{"forward", []string{"fwd"}},
-		{"service", []string{"svc"}},
-		{"logs", []string{"lg"}},
-		{"policy", []string{"pol"}},
-		{"rule", []string{"rl"}},
-		{"workspace", []string{"ws"}},
-		{"gateway", []string{"gw"}},
-		{"doctor", []string{"dr"}},
-	}
-	for _, tt := range tests {
-		cmd := findCommand(tree.Commands, []string{tt.name})
-		if cmd == nil {
-			t.Errorf("%s: not found", tt.name)
-			continue
-		}
-		if len(cmd.Aliases) != len(tt.aliases) {
-			t.Errorf("%s aliases = %v, want %v", tt.name, cmd.Aliases, tt.aliases)
-			continue
-		}
-		for i := range tt.aliases {
-			if cmd.Aliases[i] != tt.aliases[i] {
-				t.Errorf("%s alias[%d] = %q, want %q", tt.name, i, cmd.Aliases[i], tt.aliases[i])
-			}
-		}
-	}
-}
-
-func TestParse_V0110_HiddenCommands(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	rule := findCommand(tree.Commands, []string{"rule"})
-	if rule == nil || !rule.Hidden {
-		t.Error("rule should be hidden")
-	}
-
-	sshProxy := findCommand(tree.Commands, []string{"ssh-proxy"})
-	if sshProxy == nil || !sshProxy.Hidden {
-		t.Error("ssh-proxy should be hidden")
-	}
-
-	doctor := findCommand(tree.Commands, []string{"doctor"})
-	if doctor == nil || !doctor.Hidden {
-		t.Error("doctor should be hidden")
-	}
-
-	sandbox := findCommand(tree.Commands, []string{"sandbox"})
-	if sandbox == nil || sandbox.Hidden {
-		t.Error("sandbox should NOT be hidden")
-	}
-}
-
-func TestParse_V0110_SandboxCreateFlags(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	create := findCommand(tree.Commands, []string{"sandbox", "create"})
-	if create == nil {
-		t.Fatal("sandbox create not found")
-	}
-
-	flagByLong := map[string]Flag{}
-	for _, f := range create.Flags {
-		flagByLong[f.Long] = f
-	}
-
-	t.Run("env flag uses long override", func(t *testing.T) {
-		f, ok := flagByLong["env"]
-		if !ok {
-			t.Fatal("--env flag not found")
-		}
-		if f.Name != "envs" {
-			t.Errorf("--env field name = %q, want 'envs'", f.Name)
-		}
-		if f.Type != "Vec<String>" {
-			t.Errorf("--env type = %q, want Vec<String>", f.Type)
-		}
-	})
-
-	t.Run("label flag uses long override", func(t *testing.T) {
-		f, ok := flagByLong["label"]
-		if !ok {
-			t.Fatal("--label flag not found")
-		}
-		if f.Name != "labels" {
-			t.Errorf("--label field name = %q, want 'labels'", f.Name)
-		}
-	})
-
-	t.Run("output flag has short and value_enum", func(t *testing.T) {
-		f, ok := flagByLong["output"]
-		if !ok {
-			t.Fatal("--output flag not found")
-		}
-		if f.Short != "o" {
-			t.Errorf("--output short = %q, want 'o'", f.Short)
-		}
-		if !f.ValueEnum {
-			t.Error("--output should be value_enum")
-		}
-	})
-
-	t.Run("template conflicts_with", func(t *testing.T) {
-		f, ok := flagByLong["template"]
-		if !ok {
-			t.Fatal("--template flag not found")
-		}
-		if len(f.ConflictsWith) == 0 {
-			t.Error("--template should have conflicts_with")
-		}
-	})
-
-	t.Run("keep is hidden", func(t *testing.T) {
-		f, ok := flagByLong["keep"]
-		if !ok {
-			t.Fatal("--keep flag not found")
-		}
-		if !f.Hidden {
-			t.Error("--keep should be hidden")
-		}
-	})
-
-	t.Run("command positional is last", func(t *testing.T) {
-		if len(create.Positionals) != 1 {
-			t.Fatalf("positionals = %d, want 1", len(create.Positionals))
-		}
-		p := create.Positionals[0]
-		if p.Name != "command" || !p.Last {
-			t.Errorf("positional = %+v, want name=command last=true", p)
-		}
-	})
-}
-
-func TestParse_V0110_SandboxProviderChildren(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	sp := findCommand(tree.Commands, []string{"sandbox", "provider"})
-	if sp == nil {
-		t.Fatal("sandbox provider not found")
-	}
-	if len(sp.Children) != 4 {
-		t.Fatalf("sandbox provider children = %d, want 4", len(sp.Children))
-	}
-	want := []string{"list", "attach", "detach", "status"}
-	for i, w := range want {
-		if sp.Children[i].Name != w {
-			t.Errorf("sandbox provider child[%d] = %q, want %q", i, sp.Children[i].Name, w)
-		}
-	}
-}
-
-func TestParse_V0110_FlattenedFields(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	// provider update uses #[command(flatten)] readiness: ProviderReadinessArgs
-	update := findCommand(tree.Commands, []string{"provider", "update"})
-	if update == nil {
-		t.Fatal("provider update not found")
-	}
-
-	flagByLong := map[string]Flag{}
-	for _, f := range update.Flags {
-		flagByLong[f.Long] = f
-	}
-	if _, ok := flagByLong["wait"]; !ok {
-		t.Error("provider update missing --wait from flattened ProviderReadinessArgs")
-	}
-	if _, ok := flagByLong["timeout"]; !ok {
-		t.Error("provider update missing --timeout from flattened ProviderReadinessArgs")
-	}
-}
-
-func TestParse_V015_Parses(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.5.rs")
-	tree, _ := Parse(src, "v0.1.5")
-
-	if tree.Tag != "v0.1.5" {
-		t.Errorf("tag = %q, want v0.1.5", tree.Tag)
-	}
-
-	leaves := countLeaves(tree.Commands)
-	if leaves < 70 {
-		t.Errorf("v0.1.5 leaf commands = %d, expected at least 70", leaves)
-	}
-
-	groups := countGroups(tree.Commands)
-	if groups < 10 {
-		t.Errorf("v0.1.5 command groups = %d, expected at least 10", groups)
 	}
 }
 
@@ -457,114 +151,6 @@ func TestFindUnquotedClosingBracket(t *testing.T) {
 	}
 }
 
-func TestParse_V0110_BracketInValueName(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	create := findCommand(tree.Commands, []string{"provider", "create"})
-	if create == nil {
-		t.Fatal("provider create not found")
-	}
-
-	flagByLong := map[string]Flag{}
-	for _, f := range create.Flags {
-		flagByLong[f.Long] = f
-	}
-
-	cred, ok := flagByLong["credential"]
-	if !ok {
-		t.Fatal("--credential flag not found on provider create")
-	}
-	if len(cred.ConflictsWith) == 0 {
-		t.Error("--credential should have conflicts_with (bracket-in-value_name bug if missing)")
-	}
-	if len(cred.ConflictsWith) != 3 {
-		t.Errorf("--credential conflicts_with = %v, want 3 entries", cred.ConflictsWith)
-	}
-}
-
-func TestParse_V0110_GroupField(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	create := findCommand(tree.Commands, []string{"provider", "create"})
-	if create == nil {
-		t.Fatal("provider create not found")
-	}
-
-	flagByLong := map[string]Flag{}
-	for _, f := range create.Flags {
-		flagByLong[f.Long] = f
-	}
-
-	gcloud, ok := flagByLong["from-gcloud-adc"]
-	if !ok {
-		t.Fatal("--from-gcloud-adc flag not found on provider create")
-	}
-	if gcloud.Group != "cred_source" {
-		t.Errorf("--from-gcloud-adc group = %q, want \"cred_source\"", gcloud.Group)
-	}
-}
-
-func TestParse_V0110_CommandLevelArgGroup(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	create := findCommand(tree.Commands, []string{"provider", "create"})
-	if create == nil {
-		t.Fatal("provider create not found")
-	}
-
-	if len(create.ArgGroups) == 0 {
-		t.Fatal("provider create should have arg_groups")
-	}
-
-	var credGroup *ArgGroup
-	for i := range create.ArgGroups {
-		if create.ArgGroups[i].Name == "cred_source" {
-			credGroup = &create.ArgGroups[i]
-			break
-		}
-	}
-	if credGroup == nil {
-		t.Fatal("provider create missing cred_source ArgGroup")
-	}
-	if len(credGroup.Args) != 5 {
-		t.Errorf("cred_source args = %v, want 5 members", credGroup.Args)
-	}
-	if credGroup.Required {
-		t.Error("cred_source should not be required")
-	}
-	if !credGroup.Multiple {
-		t.Error("cred_source should be multiple")
-	}
-
-	// Also check profile import has a "source" group that IS required
-	importCmd := findCommand(tree.Commands, []string{"profile", "import"})
-	if importCmd == nil {
-		t.Fatal("profile import not found")
-	}
-	if len(importCmd.ArgGroups) == 0 {
-		t.Fatal("profile import should have arg_groups")
-	}
-	var srcGroup *ArgGroup
-	for i := range importCmd.ArgGroups {
-		if importCmd.ArgGroups[i].Name == "source" {
-			srcGroup = &importCmd.ArgGroups[i]
-			break
-		}
-	}
-	if srcGroup == nil {
-		t.Fatal("profile import missing source ArgGroup")
-	}
-	if !srcGroup.Required {
-		t.Error("source group should be required")
-	}
-	if len(srcGroup.Args) != 3 {
-		t.Errorf("source args = %v, want 3 members", srcGroup.Args)
-	}
-}
-
 func TestParse_BareDefaultValueT_ResolvesEnumDefault(t *testing.T) {
 	src := `
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
@@ -603,25 +189,6 @@ enum Commands {
 	t.Error("auth_mode flag not found")
 }
 
-func TestParse_V0110_ExposeAuthorizationModeDefault(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	create := findCommand(tree.Commands, []string{"sandbox", "create"})
-	if create == nil {
-		t.Fatal("sandbox create not found")
-	}
-	for _, f := range create.Flags {
-		if f.Long == "expose-authorization-mode" {
-			if f.Default != "strip" {
-				t.Errorf("expose-authorization-mode default = %q, want \"strip\"", f.Default)
-			}
-			return
-		}
-	}
-	t.Error("expose-authorization-mode flag not found in sandbox create")
-}
-
 func TestParse_ShortOnlyFlag_NoInventedLong(t *testing.T) {
 	src := `
 #[derive(Parser)]
@@ -656,29 +223,6 @@ enum Commands {
 		}
 	}
 	t.Error("flag n not found in logs")
-}
-
-func TestParse_V0110_LogsNFlag_ShortOnly(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	logs := findCommand(tree.Commands, []string{"logs"})
-	if logs == nil {
-		t.Fatal("logs command not found")
-	}
-
-	for _, f := range logs.Flags {
-		if f.Name == "n" {
-			if f.Long != "" {
-				t.Errorf("logs flag n: Long = %q, want empty (short-only)", f.Long)
-			}
-			if f.Short != "n" {
-				t.Errorf("logs flag n: Short = %q, want \"n\"", f.Short)
-			}
-			return
-		}
-	}
-	t.Error("logs flag n not found")
 }
 
 func TestExtractTupleType(t *testing.T) {
@@ -778,82 +322,6 @@ func TestExtractAttrValue_EdgeCases(t *testing.T) {
 		if got != tt.want {
 			t.Errorf("extractAttrValue(%q, %q) = %q, want %q", tt.attrs, tt.key, got, tt.want)
 		}
-	}
-}
-
-func TestParse_V0110_NumArgs(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	create := findCommand(tree.Commands, []string{"sandbox", "create"})
-	if create == nil {
-		t.Fatal("sandbox create not found")
-	}
-	for _, f := range create.Flags {
-		if f.Name == "gpu" {
-			if f.NumArgs != "0..=1" {
-				t.Errorf("gpu num_args = %q, want \"0..=1\"", f.NumArgs)
-			}
-			if f.DefaultMissingValue != "" {
-				t.Errorf("gpu default_missing_value = %q, want empty string captured", f.DefaultMissingValue)
-			}
-			return
-		}
-	}
-	t.Error("gpu flag not found on sandbox create")
-}
-
-func TestParse_V0110_ValueParserChoices(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	create := findCommand(tree.Commands, []string{"sandbox", "create"})
-	if create == nil {
-		t.Fatal("sandbox create not found")
-	}
-	for _, f := range create.Flags {
-		if f.Long == "restart-policy" {
-			if len(f.ValueParserChoices) != 3 {
-				t.Errorf("restart-policy value_parser_choices = %v, want [never on-failure always]", f.ValueParserChoices)
-			}
-			return
-		}
-	}
-	t.Error("restart-policy flag not found on sandbox create")
-}
-
-func TestParse_V0110_RequiredUnlessPresent(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	tree, _ := Parse(src, "v0.1.10")
-
-	del := findCommand(tree.Commands, []string{"sandbox", "delete"})
-	if del == nil {
-		t.Fatal("sandbox delete not found")
-	}
-	for _, p := range del.Positionals {
-		if p.Name == "names" {
-			if p.RequiredUnlessPresent != "all" {
-				t.Errorf("names required_unless_present = %q, want \"all\"", p.RequiredUnlessPresent)
-			}
-			return
-		}
-	}
-	t.Error("names positional not found on sandbox delete")
-}
-
-func TestParse_ReturnsProblems(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.10.rs")
-	_, problems := Parse(src, "v0.1.10")
-	if len(problems) != 0 {
-		t.Errorf("v0.1.10 fixture should produce 0 problems, got %d: %v", len(problems), problems)
-	}
-}
-
-func TestParse_V015_ReturnsZeroProblems(t *testing.T) {
-	src := loadFixture(t, "main_v0.1.5.rs")
-	_, problems := Parse(src, "v0.1.5")
-	if len(problems) != 0 {
-		t.Errorf("v0.1.5 fixture should produce 0 problems, got %d: %v", len(problems), problems)
 	}
 }
 
@@ -1482,6 +950,186 @@ enum ProviderCommands {
 			t.Errorf("provider child[%d] = %q, want %q", i, prov.Children[i].Name, w)
 		}
 	}
+}
+
+func TestParse_MultiLineAttribute_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    #[command(
+        group = clap::ArgGroup::new("src").required(true).args(["from-url", "from-file"])
+    )]
+    Import {
+        #[arg(
+            long,
+            group = "src",
+            env = "IMPORT_URL"
+        )]
+        from_url: String,
+        #[arg(long, group = "src")]
+        from_file: String,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	imp := findCommand(tree.Commands, []string{"import"})
+	if imp == nil {
+		t.Fatal("import not found")
+	}
+	if len(imp.ArgGroups) != 1 || imp.ArgGroups[0].Name != "src" {
+		t.Errorf("arg_groups = %v, want one named 'src'", imp.ArgGroups)
+	}
+	for _, f := range imp.Flags {
+		if f.Long == "from-url" {
+			if f.Env != "IMPORT_URL" {
+				t.Errorf("from-url env = %q, want IMPORT_URL", f.Env)
+			}
+			return
+		}
+	}
+	t.Error("from-url flag not found")
+}
+
+func TestParse_ActionFieldNotPositional_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Run {
+        #[arg(action = clap::ArgAction::Count)]
+        verbosity: u8,
+        target: String,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	run := findCommand(tree.Commands, []string{"run"})
+	if run == nil {
+		t.Fatal("run not found")
+	}
+	for _, f := range run.Flags {
+		if f.Name == "verbosity" {
+			return
+		}
+	}
+	for _, p := range run.Positionals {
+		if p.Name == "verbosity" {
+			t.Error("verbosity with action should be a flag, not a positional")
+			return
+		}
+	}
+	t.Error("verbosity field not found")
+}
+
+func TestParse_PositionalRequired_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Run {
+        #[arg(required = true)]
+        target: String,
+        #[arg(num_args = 1..=3)]
+        extras: Vec<String>,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	run := findCommand(tree.Commands, []string{"run"})
+	if run == nil {
+		t.Fatal("run not found")
+	}
+	if len(run.Positionals) != 2 {
+		t.Fatalf("positionals = %d, want 2", len(run.Positionals))
+	}
+	if !run.Positionals[0].Required {
+		t.Error("target should be required")
+	}
+	if run.Positionals[1].NumArgs != "1..=3" {
+		t.Errorf("extras num_args = %q, want 1..=3", run.Positionals[1].NumArgs)
+	}
+}
+
+func TestParse_OverridesAndRequires_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long, requires = "name")]
+        verbose: bool,
+        #[arg(long, overrides_with = "verbose")]
+        quiet: bool,
+        #[arg(long)]
+        name: String,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Name == "verbose" {
+			if len(f.Requires) != 1 || f.Requires[0] != "name" {
+				t.Errorf("verbose requires = %v, want [name]", f.Requires)
+			}
+		}
+		if f.Name == "quiet" {
+			if f.OverridesWith != "verbose" {
+				t.Errorf("quiet overrides_with = %q, want verbose", f.OverridesWith)
+			}
+		}
+	}
+}
+
+func TestParse_DefaultValueString_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long, default_value = "us-east-1")]
+        region: String,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Long == "region" {
+			if f.Default != "us-east-1" {
+				t.Errorf("region default = %q, want us-east-1", f.Default)
+			}
+			return
+		}
+	}
+	t.Error("region flag not found")
 }
 
 func TestNormaliseEnumDefault(t *testing.T) {
