@@ -804,12 +804,48 @@ func TestParityTree_ImplementedFlagShorts(t *testing.T) {
 	t.Logf("Short flag parity: %d match, %d known gaps, %d unknown gaps", matched, known, unknown)
 }
 
+// knownConflictGaps lists upstream conflicts_with declarations that are not
+// yet enforced via cobra flag-group annotations. Keyed by "command/flag" →
+// card ID. A new upstream declaration not in this list fails the test.
+//
+//nolint:gochecknoglobals // test classification data
+var knownConflictGaps = map[string]string{
+	"sandbox/delete/all":                  "MCS-1629",
+	"sandbox/create/template":             "MCS-1629",
+	"sandbox/create/upload":               "MCS-1629",
+	"sandbox/create/no-keep":              "MCS-1629",
+	"sandbox/create/editor":               "MCS-1629",
+	"sandbox/create/forward":              "MCS-1629",
+	"sandbox/create/expose":               "MCS-1629",
+	"sandbox/create/detach":               "MCS-1629",
+	"sandbox/create/output":               "MCS-1629",
+	"sandbox/exec/name":                   "MCS-1628",
+	"provider/create/from-existing":       "MCS-1663",
+	"provider/create/credential":          "MCS-1663",
+	"provider/create/from-gcloud-adc":     "MCS-1663",
+	"provider/create/from-oidc-token":     "MCS-1633",
+	"provider/create/runtime-credentials": "MCS-1663",
+	"sandbox/get/policy-only":             "MCS-1630",
+	"sandbox/list/ids":                    "MCS-1629",
+	"sandbox/list/names":                  "MCS-1629",
+	"sandbox/list/output":                 "MCS-1629",
+	"provider/list/names":                 "MCS-1631",
+	"provider/list/output":                "MCS-1631",
+	"provider/update/from-existing":       "MCS-1633",
+	"provider/update/from-oidc-token":     "MCS-1633",
+	"provider/update/credential":          "MCS-1633",
+	"gateway/add/remote":                  "MCS-1715",
+	"gateway/add/local":                   "MCS-1715",
+	"gateway/add/oidc-issuer":             "MCS-1715",
+}
+
 // TestParityTree_ImplementedFlagConflicts checks that upstream conflicts_with
-// relationships are configured on implemented cobra commands.
+// relationships on implemented commands are either enforced via cobra
+// annotations or tracked in knownConflictGaps.
 func TestParityTree_ImplementedFlagConflicts(t *testing.T) {
 	tree := loadUpstreamTree(t)
 
-	var withConflicts, total int
+	var known, unknown int
 	for path, class := range upstreamCommandClassifications {
 		if class.Status != "implemented" {
 			continue
@@ -822,20 +858,39 @@ func TestParityTree_ImplementedFlagConflicts(t *testing.T) {
 			if uf.Hidden || len(uf.ConflictsWith) == 0 {
 				continue
 			}
-			total++
-			t.Logf("command %q flag --%s: upstream conflicts_with %v (not yet enforced)", path, uf.Long, uf.ConflictsWith)
+			key := path + "/" + uf.Long
+			if cardID, ok := knownConflictGaps[key]; ok {
+				t.Logf("command %q flag --%s: upstream conflicts_with %v (tracked by %s)", path, uf.Long, uf.ConflictsWith, cardID)
+				known++
+			} else {
+				t.Errorf("command %q flag --%s: upstream conflicts_with %v — add to knownConflictGaps or enforce it", path, uf.Long, uf.ConflictsWith)
+				unknown++
+			}
 		}
 	}
-	_ = withConflicts
-	t.Logf("Conflict parity: %d upstream flags have conflicts_with declarations on implemented commands", total)
+	t.Logf("Conflict parity: %d known gaps, %d unknown gaps", known, unknown)
+}
+
+// knownRequiresGaps lists upstream requires declarations that are not yet
+// enforced via cobra flag-group annotations. Keyed by "command/flag" → card
+// ID. A new upstream declaration not in this list fails the test.
+//
+//nolint:gochecknoglobals // test classification data
+var knownRequiresGaps = map[string]string{
+	"gateway/add/oidc-client-id":               "MCS-1715",
+	"gateway/add/oidc-audience":                "MCS-1715",
+	"gateway/add/oidc-scopes":                  "MCS-1715",
+	"sandbox/create/no-git-ignore":             "MCS-1629",
+	"sandbox/create/expose-authorization-mode": "MCS-1629",
 }
 
 // TestParityTree_ImplementedFlagRequires checks that upstream requires
-// relationships are configured on implemented cobra commands.
+// relationships on implemented commands are either enforced via cobra
+// annotations or tracked in knownRequiresGaps.
 func TestParityTree_ImplementedFlagRequires(t *testing.T) {
 	tree := loadUpstreamTree(t)
 
-	var total int
+	var known, unknown int
 	for path, class := range upstreamCommandClassifications {
 		if class.Status != "implemented" {
 			continue
@@ -848,11 +903,17 @@ func TestParityTree_ImplementedFlagRequires(t *testing.T) {
 			if uf.Hidden || len(uf.Requires) == 0 {
 				continue
 			}
-			total++
-			t.Logf("command %q flag --%s: upstream requires %v (not yet enforced)", path, uf.Long, uf.Requires)
+			key := path + "/" + uf.Long
+			if cardID, ok := knownRequiresGaps[key]; ok {
+				t.Logf("command %q flag --%s: upstream requires %v (tracked by %s)", path, uf.Long, uf.Requires, cardID)
+				known++
+			} else {
+				t.Errorf("command %q flag --%s: upstream requires %v — add to knownRequiresGaps or enforce it", path, uf.Long, uf.Requires)
+				unknown++
+			}
 		}
 	}
-	t.Logf("Requires parity: %d upstream flags have requires declarations on implemented commands", total)
+	t.Logf("Requires parity: %d known gaps, %d unknown gaps", known, unknown)
 }
 
 // knownDefaultGaps lists upstream default-value mismatches that are not yet
