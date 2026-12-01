@@ -678,6 +678,177 @@ func jsonKeyOrder(data []byte) []string {
 	return keys
 }
 
+// TestGoldenOutputsEqual exercises goldenOutputsEqual, the comparison function
+// that selects byte-exact or structural comparison based on the golden file
+// extension.
+func TestGoldenOutputsEqual(t *testing.T) {
+	tests := []struct {
+		name       string
+		goldenFile string
+		got        string
+		want       string
+		wantEqual  bool
+		wantErr    bool
+	}{
+		// .table — byte-exact
+		{
+			name:       "table_identical",
+			goldenFile: "foo.table",
+			got:        "NAME  AGE\nalice 30\n",
+			want:       "NAME  AGE\nalice 30\n",
+			wantEqual:  true,
+		},
+		{
+			name:       "table_trailing_space_differs",
+			goldenFile: "foo.table",
+			got:        "NAME  AGE\nalice 30 \n",
+			want:       "NAME  AGE\nalice 30\n",
+			wantEqual:  false,
+		},
+		{
+			name:       "table_trailing_newline_differs",
+			goldenFile: "foo.table",
+			got:        "NAME  AGE\nalice 30\n",
+			want:       "NAME  AGE\nalice 30",
+			wantEqual:  false,
+		},
+
+		// .json — structural
+		{
+			name:       "json_keys_different_order_equal",
+			goldenFile: "out.json",
+			got:        `{"b":2,"a":1}`,
+			want:       `{"a":1,"b":2}`,
+			wantEqual:  true,
+		},
+		{
+			name:       "json_different_value_not_equal",
+			goldenFile: "out.json",
+			got:        `{"a":1,"b":2}`,
+			want:       `{"a":1,"b":3}`,
+			wantEqual:  false,
+		},
+		{
+			name:       "json_missing_key_not_equal",
+			goldenFile: "out.json",
+			got:        `{"a":1}`,
+			want:       `{"a":1,"b":2}`,
+			wantEqual:  false,
+		},
+		{
+			name:       "json_array_different_order_not_equal",
+			goldenFile: "out.json",
+			got:        `[1,2,3]`,
+			want:       `[3,2,1]`,
+			wantEqual:  false,
+		},
+		{
+			name:       "json_indentation_and_trailing_newline_equal",
+			goldenFile: "out.json",
+			got:        `{"a":1}`,
+			want:       "{\n  \"a\": 1\n}\n",
+			wantEqual:  true,
+		},
+		{
+			name:       "json_two_toplevel_objects_vs_one_array_not_equal",
+			goldenFile: "out.json",
+			got:        "{\"a\":1}\n{\"b\":2}",
+			want:       `{"items":[1,2]}`,
+			wantEqual:  false,
+			wantErr:    false,
+		},
+		{
+			name:       "json_invalid_got_returns_error",
+			goldenFile: "out.json",
+			got:        `{not json`,
+			want:       `{"a":1}`,
+			wantEqual:  false,
+			wantErr:    true,
+		},
+		{
+			name:       "json_number_vs_string_not_equal",
+			goldenFile: "out.json",
+			got:        `{"v":0}`,
+			want:       `{"v":"0"}`,
+			wantEqual:  false,
+		},
+		{
+			name:       "json_null_vs_missing_key_not_equal",
+			goldenFile: "out.json",
+			got:        `{"a":null}`,
+			want:       `{}`,
+			wantEqual:  false,
+		},
+
+		// .yaml — structural
+		{
+			name:       "yaml_keys_different_order_equal",
+			goldenFile: "out.yaml",
+			got:        "b: 2\na: 1\n",
+			want:       "a: 1\nb: 2\n",
+			wantEqual:  true,
+		},
+		{
+			name:       "yaml_quoting_style_equal",
+			goldenFile: "out.yaml",
+			got:        "name: 'hello'\n",
+			want:       "name: \"hello\"\n",
+			wantEqual:  true,
+		},
+		{
+			name:       "yaml_trailing_newline_equal",
+			goldenFile: "out.yaml",
+			got:        "a: 1\n",
+			want:       "a: 1",
+			wantEqual:  true,
+		},
+		{
+			name:       "yaml_sequence_different_order_not_equal",
+			goldenFile: "out.yaml",
+			got:        "items:\n- 1\n- 2\n",
+			want:       "items:\n- 2\n- 1\n",
+			wantEqual:  false,
+		},
+		{
+			name:       "yaml_different_value_not_equal",
+			goldenFile: "out.yaml",
+			got:        "a: 1\n",
+			want:       "a: 2\n",
+			wantEqual:  false,
+		},
+		{
+			name:       "yaml_invalid_got_returns_error",
+			goldenFile: "out.yaml",
+			got:        "a: 1\na: 2\n",
+			want:       "a: 1\n",
+			wantEqual:  false,
+			wantErr:    true,
+		},
+
+		// unknown extension — byte-exact fallback
+		{
+			name:       "unknown_extension_byte_exact",
+			goldenFile: "out.txt",
+			got:        "hello",
+			want:       "hello",
+			wantEqual:  true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			equal, err := goldenOutputsEqual(tt.goldenFile, []byte(tt.got), []byte(tt.want))
+			if (err != nil) != tt.wantErr {
+				t.Errorf("goldenOutputsEqual() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if equal != tt.wantEqual {
+				t.Errorf("goldenOutputsEqual() = %v, want %v", equal, tt.wantEqual)
+			}
+		})
+	}
+}
+
 // TestGolden_AllFormatsMatchExtension ensures golden file extensions are consistent.
 func TestGolden_AllFormatsMatchExtension(t *testing.T) {
 	for _, f := range goldenFiles(t) {
