@@ -76,8 +76,8 @@ func loadExtensionSubcommands(t *testing.T) extensionSubcommands {
 // for sandbox create: every cobra flag must be documented (upstream or
 // extension), and every documented flag must exist on cobra.
 func TestParity_CreateFlagsFullyDocumented(t *testing.T) {
-	if !implementedSubcommands["create"] {
-		t.Fatal("this test assumes \"create\" is in implementedSubcommands")
+	if class := upstreamCommandClassifications["sandbox/create"]; class.Status != statusImplemented {
+		t.Fatal("this test assumes sandbox/create is classified as implemented")
 	}
 	viper.Reset()
 	t.Cleanup(viper.Reset)

@@ -18,12 +18,6 @@ var the13Subcommands = []string{
 	"provider", "logs",
 }
 
-// implementedSubcommands lists subcommands whose full flag-parity is enforced.
-// As commands land, move their name here from the TODO list and the flag diff
-// (TestParity_CreateFlagsFullyDocumented, parity_flags_test.go) applies.
-// "create" is the first — ROSAENG-68832.
-var implementedSubcommands = map[string]bool{"create": true}
-
 func collectCommandNames(root *cobra.Command) map[string]*cobra.Command {
 	names := map[string]*cobra.Command{}
 	var walk func(c *cobra.Command)
@@ -149,28 +143,21 @@ func TestParity_SandboxHasSbAlias(t *testing.T) {
 	}
 }
 
-// TestParity_UnimplementedTODO records which subcommands still need flag-parity
-// wiring. It is informational (t.Log) and fails only if the list drifts out of
-// sync with what is claimed implemented, so the TODO cannot silently rot.
+// TestParity_UnimplementedTODO records which of the 13 parity subcommands
+// still need implementation. Uses upstreamCommandClassifications as the
+// source of truth — the old implementedSubcommands map has been retired.
 func TestParity_UnimplementedTODO(t *testing.T) {
 	var todo []string
 	for _, name := range the13Subcommands {
-		if !implementedSubcommands[name] {
+		path := "sandbox/" + name
+		if name == "logs" || name == "provider" {
+			path = name
+		}
+		class, ok := upstreamCommandClassifications[path]
+		if !ok || class.Status != statusImplemented {
 			todo = append(todo, name)
 		}
 	}
 	sort.Strings(todo)
 	t.Logf("TODO: flag-parity not yet enforced for: %v", todo)
-
-	for name := range implementedSubcommands {
-		found := false
-		for _, s := range the13Subcommands {
-			if s == name {
-				found = true
-			}
-		}
-		if !found {
-			t.Errorf("implementedSubcommands lists %q which is not a parity subcommand", name)
-		}
-	}
 }
