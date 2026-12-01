@@ -1826,6 +1826,252 @@ func TestParityTree_ImplementedCommandHidden(t *testing.T) {
 	t.Logf("Hidden parity: checked %d implemented commands", checked)
 }
 
+// knownArgGroupGaps lists upstream arg groups that are not yet enforced via
+// cobra flag-group annotations, keyed by "command/group-name" → card ID.
+var knownArgGroupGaps = map[string]string{
+	"provider/create/cred_source": "MCS-1663",
+}
+
+// classifyArgGroup decides whether a single upstream arg group is enforced,
+// a known gap, or unknown. Pure function for table-testing.
+func classifyArgGroup(
+	cmdPath string,
+	ag parity.ArgGroup,
+	cobraTree map[string]*cobra.Command,
+	knownGaps map[string]string,
+) string {
+	key := cmdPath + "/" + ag.Name
+	cobraCmd, ok := cobraTree[cmdPath]
+	if !ok {
+		if _, ok := knownGaps[key]; ok {
+			return "known_gap"
+		}
+		return "unknown"
+	}
+
+	if ag.Required && !ag.Multiple {
+		allPresent := true
+		for _, member := range ag.Args {
+			memberKebab := strings.ReplaceAll(member, "_", "-")
+			f := cobraCmd.Flags().Lookup(memberKebab)
+			if f == nil {
+				allPresent = false
+				break
+			}
+			groups, hasAnno := f.Annotations["cobra_annotation_one_required"]
+			if !hasAnno || len(groups) == 0 {
+				allPresent = false
+				break
+			}
+			found := false
+			for _, g := range groups {
+				for _, name := range strings.Split(g, " ") {
+					for _, other := range ag.Args {
+						if name == strings.ReplaceAll(other, "_", "-") && name != memberKebab {
+							found = true
+						}
+					}
+				}
+			}
+			if !found {
+				allPresent = false
+				break
+			}
+		}
+		if allPresent {
+			return "enforced"
+		}
+	}
+
+	if !ag.Multiple {
+		allMutex := true
+		for _, member := range ag.Args {
+			memberKebab := strings.ReplaceAll(member, "_", "-")
+			f := cobraCmd.Flags().Lookup(memberKebab)
+			if f == nil {
+				allMutex = false
+				break
+			}
+			groups, hasAnno := f.Annotations["cobra_annotation_mutually_exclusive"]
+			if !hasAnno || len(groups) == 0 {
+				allMutex = false
+				break
+			}
+			covered := 0
+			for _, g := range groups {
+				for _, name := range strings.Split(g, " ") {
+					for _, other := range ag.Args {
+						otherKebab := strings.ReplaceAll(other, "_", "-")
+						if name == otherKebab && name != memberKebab {
+							covered++
+						}
+					}
+				}
+			}
+			if covered < len(ag.Args)-1 {
+				allMutex = false
+				break
+			}
+		}
+		if allMutex {
+			return "enforced"
+		}
+	}
+
+	if _, ok := knownGaps[key]; ok {
+		return "known_gap"
+	}
+	return "unknown"
+}
+
+// TestClassifyArgGroup_Unit exercises classifyArgGroup with synthetic inputs.
+func TestClassifyArgGroup_Unit(t *testing.T) {
+	mutexCmd := &cobra.Command{Use: "create"}
+	mutexCmd.Flags().Bool("from-gcloud-adc", false, "")
+	mutexCmd.Flags().Bool("credential", false, "")
+	mutexCmd.MarkFlagsMutuallyExclusive("from-gcloud-adc", "credential")
+
+	cobraTree := map[string]*cobra.Command{
+		"provider/create": mutexCmd,
+	}
+
+	tests := []struct {
+		name    string
+		cmdPath string
+		ag      parity.ArgGroup
+		want    string
+	}{
+		{
+			name:    "mutual-exclusive group enforced by cobra",
+			cmdPath: "provider/create",
+			ag: parity.ArgGroup{
+				Name:     "cred_source",
+				Args:     []string{"from-gcloud-adc", "credential"},
+				Multiple: false,
+			},
+			want: "enforced",
+		},
+		{
+			name:    "known gap",
+			cmdPath: "provider/create",
+			ag: parity.ArgGroup{
+				Name:     "cred_source",
+				Args:     []string{"from-gcloud-adc", "credential", "missing-flag"},
+				Multiple: false,
+			},
+			want: "known_gap",
+		},
+		{
+			name:    "unknown — command not in cobra tree",
+			cmdPath: "sandbox/unknown",
+			ag: parity.ArgGroup{
+				Name: "test",
+				Args: []string{"a", "b"},
+			},
+			want: "unknown",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := classifyArgGroup(tt.cmdPath, tt.ag, cobraTree, knownArgGroupGaps)
+			if got != tt.want {
+				t.Errorf("classifyArgGroup(%q, %q) = %q, want %q", tt.cmdPath, tt.ag.Name, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestParityTree_ImplementedArgGroups checks that upstream arg groups on
+// implemented commands are either enforced via cobra annotations or tracked
+// in knownArgGroupGaps.
+func TestParityTree_ImplementedArgGroups(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	var enforced, known, unknown int
+	var checkGroups func(cmds []upstreamTreeCmd)
+	checkGroups = func(cmds []upstreamTreeCmd) {
+		for _, cmd := range cmds {
+			path := strings.Join(cmd.Path, "/")
+			class, ok := upstreamCommandClassifications[path]
+			if !ok || class.Status != statusImplemented {
+				checkGroups(cmd.Children)
+				continue
+			}
+			for _, ag := range cmd.ArgGroups {
+				status := classifyArgGroup(path, ag, cobraTree, knownArgGroupGaps)
+				switch status {
+				case "enforced":
+					enforced++
+				case "known_gap":
+					cardID := knownArgGroupGaps[path+"/"+ag.Name]
+					t.Logf("command %q arg_group %q: not yet enforced (tracked by %s)", path, ag.Name, cardID)
+					known++
+				default:
+					t.Errorf("command %q arg_group %q: not enforced — add to knownArgGroupGaps or enforce it", path, ag.Name)
+					unknown++
+				}
+			}
+			checkGroups(cmd.Children)
+		}
+	}
+	checkGroups(tree.Commands)
+	t.Logf("ArgGroup parity: %d enforced, %d known gaps, %d unknown gaps", enforced, known, unknown)
+}
+
+// TestParityTree_NoStaleKnownArgGroupGaps ensures every knownArgGroupGaps
+// entry is still a real gap.
+func TestParityTree_NoStaleKnownArgGroupGaps(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	for key, cardID := range knownArgGroupGaps {
+		parts := strings.Split(key, "/")
+		groupName := parts[len(parts)-1]
+		cmdPath := strings.Join(parts[:len(parts)-1], "/")
+
+		class, ok := upstreamCommandClassifications[cmdPath]
+		if !ok {
+			t.Errorf("knownArgGroupGaps[%q] (card %s): command path not classified — stale entry", key, cardID)
+			continue
+		}
+		if class.Status != statusImplemented {
+			t.Errorf("knownArgGroupGaps[%q] (card %s): command not classified as implemented — stale entry", key, cardID)
+			continue
+		}
+
+		upstream := findUpstreamLeaf(tree.Commands, cmdPath)
+		if upstream == nil {
+			t.Errorf("knownArgGroupGaps[%q] (card %s): command not found in upstream — stale entry", key, cardID)
+			continue
+		}
+
+		var ag *parity.ArgGroup
+		for i := range upstream.ArgGroups {
+			if upstream.ArgGroups[i].Name == groupName {
+				ag = &upstream.ArgGroups[i]
+				break
+			}
+		}
+		if ag == nil {
+			t.Errorf("knownArgGroupGaps[%q] (card %s): group not found in upstream — stale entry", key, cardID)
+			continue
+		}
+
+		status := classifyArgGroup(cmdPath, *ag, cobraTree, nil)
+		if status == "enforced" {
+			t.Errorf("knownArgGroupGaps[%q] (card %s): group now enforced — remove from gap map", key, cardID)
+		}
+	}
+}
+
 // TestParityTree_NoStaleKnownPositionalGaps ensures every knownPositionalGaps
 // entry still corresponds to a command whose upstream positionals are not
 // validated by cobra.
