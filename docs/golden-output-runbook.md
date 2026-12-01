@@ -4,12 +4,16 @@ The golden-output harness (`internal/cli/golden_test.go`) compares CLI
 output byte-for-byte against reference files under
 `internal/cli/testdata/golden/`.
 
-## Two kinds of golden file
+## Golden file types
 
 | Prefix | Source | Purpose | `-update-golden` |
 |--------|--------|---------|-------------------|
-| _(none)_ | openshellctl's own output | Regression guard | Allowed |
 | `upstream_` | Derived from upstream Rust source | Parity verification | **Blocked** |
+| _(none)_ | openshellctl's own output | Regression guard for commands without an upstream golden | Allowed |
+
+Most commands now use upstream-derived goldens only. Self-generated
+goldens (`provider_get.json`, `whoami.table`) remain only for commands
+that don't yet have an upstream golden.
 
 **Derived goldens are never updated from openshellctl output.** If
 openshellctl output diverges from a derived golden, either fix the
@@ -33,14 +37,15 @@ Adding a new fixture:
 ## Adding a new command's golden test
 
 1. Add (or reuse) a fixture in `testdata/golden/fixtures/`.
-2. Add a `goldenCase` entry in `TestGolden_OutputFormats`.
-3. Run with `-update-golden` to generate the initial golden file.
-4. Register the file path in `TestGolden_NoOrphanedFiles`.
-5. Derive the upstream golden from the Rust rendering source and add
+2. Derive the upstream golden from the Rust rendering source and add
    it to `testdata/golden/` with the `upstream_` prefix.
-6. Add a matching `goldenCase` in `TestGolden_UpstreamParity`.
-7. Register the upstream path in `TestGolden_NoOrphanedFiles`.
-8. Document the derivation in `testdata/golden/PROVENANCE.md`.
+3. Add a `goldenCase` in `TestGolden_UpstreamParity`.
+4. Register the file path in `TestGolden_NoOrphanedFiles`.
+5. Document the derivation in `testdata/golden/PROVENANCE.md`.
+6. If the command cannot yet match upstream, add an entry to
+   `knownGoldenGaps` with the Jira card that owns the fix.
+7. Only add a self-generated golden (`TestGolden_OutputFormats`) if
+   there is no upstream golden for the command/format.
 
 ## Deriving upstream goldens
 
