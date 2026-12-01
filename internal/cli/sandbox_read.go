@@ -80,9 +80,9 @@ func newSandboxListCommand() *cobra.Command {
 				case names:
 					return output.RenderSandboxNames(out, sandboxes, allWorkspaces)
 				case format == "json":
-					return renderSandboxSliceJSON(cmd, sandboxes)
+					return output.RenderSandboxListJSON(out, sandboxes)
 				case format == "yaml":
-					return renderSandboxSliceYAML(cmd, sandboxes)
+					return output.RenderSandboxListYAML(out, sandboxes)
 				default:
 					return output.RenderSandboxList(out, sandboxes, output.ListOptions{AllWorkspaces: allWorkspaces})
 				}
@@ -110,24 +110,4 @@ func renderSandbox(cmd *cobra.Command, sb *types.Sandbox, format string) error {
 	default:
 		return output.RenderSandboxGetTable(out, sb)
 	}
-}
-
-func renderSandboxSliceJSON(cmd *cobra.Command, sandboxes []*types.Sandbox) error {
-	out := cmd.OutOrStdout()
-	for _, s := range sandboxes {
-		if err := output.RenderSandboxJSON(out, s); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func renderSandboxSliceYAML(cmd *cobra.Command, sandboxes []*types.Sandbox) error {
-	out := cmd.OutOrStdout()
-	for _, s := range sandboxes {
-		if err := output.RenderSandboxYAML(out, s); err != nil {
-			return err
-		}
-	}
-	return nil
 }

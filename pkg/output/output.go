@@ -129,9 +129,6 @@ func nilableUint32(p *uint32) any {
 func endpointStatusMap(es types.EndpointStatus) map[string]any {
 	ports := make([]uint32, len(es.Ports))
 	copy(ports, es.Ports)
-	if ports == nil {
-		ports = []uint32{}
-	}
 	return map[string]any{
 		"endpoint_id":      es.EndpointID,
 		"host":             es.Host,

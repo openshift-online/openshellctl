@@ -45,6 +45,40 @@ func RenderSandboxYAML(w io.Writer, s *types.Sandbox) error {
 	return err
 }
 
+// RenderSandboxListJSON writes the sandbox list as a single JSON document with
+// an envelope matching the upstream openshell CLI v0.1.10 shape: a mapping with
+// keys "sandboxes" (sequence) and "next_page_token" (empty string).
+func RenderSandboxListJSON(w io.Writer, sandboxes []*types.Sandbox) error {
+	data, err := marshalSortedJSON(sandboxListEnvelope(sandboxes))
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
+}
+
+// RenderSandboxListYAML writes the sandbox list as a single YAML document with
+// the same envelope shape as the JSON variant.
+func RenderSandboxListYAML(w io.Writer, sandboxes []*types.Sandbox) error {
+	data, err := yaml.Marshal(sandboxListEnvelope(sandboxes))
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
+}
+
+func sandboxListEnvelope(sandboxes []*types.Sandbox) map[string]any {
+	items := make([]map[string]any, len(sandboxes))
+	for i, s := range sandboxes {
+		items[i] = sandboxMap(s)
+	}
+	return map[string]any{
+		"next_page_token": "",
+		"sandboxes":       items,
+	}
+}
+
 // ListOptions controls list-table rendering.
 type ListOptions struct {
 	AllWorkspaces bool

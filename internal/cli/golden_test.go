@@ -224,10 +224,6 @@ func fixtureProviderToType(fp *fixtureProvider) *types.Provider {
 // the fix. The test allows the mismatch only while the gap persists and fails
 // when it no longer differs (so the entry can be removed).
 var knownGoldenGaps = map[string]string{
-	// sandbox list: JSON/YAML key set and ordering differ (Go map vs insertion-order).
-	"upstream_sandbox_list.json": "MCS-1631",
-	"upstream_sandbox_list.yaml": "MCS-1631",
-
 	// sandbox get table: missing restart_policy, exit_code, restart_count,
 	// next_restart, main_process_instance (needs SDK field), policy_source
 	// (needs GetSandboxConfig RPC).
