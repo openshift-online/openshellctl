@@ -585,6 +585,89 @@ func TestGolden_NoOrphanedFiles(t *testing.T) {
 	}
 }
 
+// TestGolden_UpstreamDerivationIntegrity validates that derived upstream golden
+// files match what the upstream Rust source (run.rs, output.rs) would actually
+// produce. Each check is derived from reading the Rust source directly.
+func TestGolden_UpstreamDerivationIntegrity(t *testing.T) {
+	t.Run("sandbox_get_table_has_policy_source", func(t *testing.T) {
+		data, err := os.ReadFile("testdata/golden/upstream_sandbox_get.table")
+		if err != nil {
+			t.Fatalf("read golden: %v", err)
+		}
+		if !strings.Contains(string(data), "  Policy source:") {
+			t.Error("upstream_sandbox_get.table must contain 'Policy source:' line (run.rs:1843-1852)")
+		}
+	})
+
+	t.Run("sandbox_get_json_has_trailing_keys", func(t *testing.T) {
+		data, err := os.ReadFile("testdata/golden/upstream_sandbox_get.json")
+		if err != nil {
+			t.Fatalf("read golden: %v", err)
+		}
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal(data, &obj); err != nil {
+			t.Fatalf("parse golden JSON: %v", err)
+		}
+		for _, key := range []string{"policy_source", "revision", "policy"} {
+			if _, ok := obj[key]; !ok {
+				t.Errorf("upstream_sandbox_get.json missing key %q (sandbox_detail_to_json, run.rs:3367-3390)", key)
+			}
+		}
+	})
+
+	t.Run("yaml_key_order_matches_json", func(t *testing.T) {
+		jsonData, err := os.ReadFile("testdata/golden/upstream_sandbox_list.json")
+		if err != nil {
+			t.Fatalf("read JSON golden: %v", err)
+		}
+		yamlData, err := os.ReadFile("testdata/golden/upstream_sandbox_list.yaml")
+		if err != nil {
+			t.Fatalf("read YAML golden: %v", err)
+		}
+		var jsonDoc map[string]json.RawMessage
+		if err := json.Unmarshal(jsonData, &jsonDoc); err != nil {
+			t.Fatalf("parse JSON: %v", err)
+		}
+		jsonKeys := jsonKeyOrder(jsonData)
+		yamlStr := string(yamlData)
+		if len(jsonKeys) >= 2 {
+			firstJSON := jsonKeys[0]
+			secondJSON := jsonKeys[1]
+			firstYAMLPos := strings.Index(yamlStr, firstJSON+":")
+			secondYAMLPos := strings.Index(yamlStr, secondJSON+":")
+			if firstYAMLPos >= 0 && secondYAMLPos >= 0 && firstYAMLPos > secondYAMLPos {
+				t.Errorf("YAML key order differs from JSON insertion order: %q appears after %q in YAML but before it in JSON (preserve_order active, Cargo.lock shows serde_json depends on indexmap)", firstJSON, secondJSON)
+			}
+		}
+	})
+}
+
+// jsonKeyOrder returns the top-level keys of a JSON object in the order they
+// appear in the raw bytes (insertion order when serde_json preserve_order is
+// active).
+func jsonKeyOrder(data []byte) []string {
+	dec := json.NewDecoder(strings.NewReader(string(data)))
+	tok, err := dec.Token()
+	if err != nil || tok != json.Delim('{') {
+		return nil
+	}
+	var keys []string
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			break
+		}
+		if key, ok := tok.(string); ok {
+			keys = append(keys, key)
+			var skip json.RawMessage
+			if err := dec.Decode(&skip); err != nil {
+				break
+			}
+		}
+	}
+	return keys
+}
+
 // TestGolden_AllFormatsMatchExtension ensures golden file extensions are consistent.
 func TestGolden_AllFormatsMatchExtension(t *testing.T) {
 	for _, f := range goldenFiles(t) {
