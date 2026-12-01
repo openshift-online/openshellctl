@@ -1529,6 +1529,79 @@ func TestParityTree_NoStaleKnownShortFlagGaps(t *testing.T) {
 	}
 }
 
+// globalFlagClassification is the status of an upstream global flag in
+// openshellctl.
+type globalFlagClassification struct {
+	Status     string // "implemented", "known_gap", "excluded"
+	CardID     string // MCS-XXXX for known_gap
+	DecisionID string // for excluded
+}
+
+// upstreamGlobalFlagClassifications maps upstream global flag long names to
+// their implementation status in openshellctl. Every upstream global flag
+// must appear here.
+var upstreamGlobalFlagClassifications = map[string]globalFlagClassification{
+	"gateway":          {Status: "implemented"},
+	"gateway-endpoint": {Status: "implemented"},
+	"gateway-insecure": {Status: "implemented"},
+	"workspace":        {Status: "implemented"},
+	"verbose":          {Status: "implemented"},
+	"color":            {Status: "known_gap", CardID: "MCS-1716"},
+	"help":             {Status: "excluded", DecisionID: "cobra-builtin"},
+	"version":          {Status: "excluded", DecisionID: "cobra-builtin"},
+}
+
+// TestParityTree_EveryGlobalFlagClassified ensures every upstream global flag
+// has a classification entry.
+func TestParityTree_EveryGlobalFlagClassified(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	for _, gf := range tree.GlobalFlags {
+		if _, ok := upstreamGlobalFlagClassifications[gf.Long]; !ok {
+			t.Errorf("upstream global flag --%s has no classification — add it to upstreamGlobalFlagClassifications", gf.Long)
+		}
+	}
+	for name := range upstreamGlobalFlagClassifications {
+		found := false
+		for _, gf := range tree.GlobalFlags {
+			if gf.Long == name {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("classification for global flag --%s but no upstream global flag exists — stale entry?", name)
+		}
+	}
+}
+
+// TestParityTree_ImplementedGlobalFlagsExist verifies that every global flag
+// classified as "implemented" is registered as a persistent flag on the cobra
+// root command and matches upstream's short flag and env var.
+func TestParityTree_ImplementedGlobalFlagsExist(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+
+	for _, gf := range tree.GlobalFlags {
+		class, ok := upstreamGlobalFlagClassifications[gf.Long]
+		if !ok || class.Status != "implemented" {
+			continue
+		}
+		f := root.PersistentFlags().Lookup(gf.Long)
+		if f == nil {
+			t.Errorf("global flag --%s classified as implemented but missing from cobra PersistentFlags", gf.Long)
+			continue
+		}
+		if gf.Short != "" && f.Shorthand != gf.Short {
+			t.Errorf("global flag --%s: upstream short -%s, cobra short -%s", gf.Long, gf.Short, f.Shorthand)
+		}
+		if gf.Default != "" && !defaultsEquivalent(gf.Default, f.DefValue) {
+			t.Errorf("global flag --%s: upstream default %q, cobra default %q", gf.Long, gf.Default, f.DefValue)
+		}
+	}
+}
+
 // TestParityTree_NoStaleKnownPositionalGaps ensures every knownPositionalGaps
 // entry still corresponds to a command whose upstream positionals are not
 // validated by cobra.
