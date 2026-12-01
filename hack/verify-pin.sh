@@ -15,6 +15,10 @@ if [[ ! -f "${pin_file}" ]]; then
   echo "verify-pin: ${pin_file} not found" >&2
   exit 1
 fi
+if [[ ! -s "${pin_file}" ]]; then
+  echo "verify-pin: ${pin_file} exists but is empty" >&2
+  exit 1
+fi
 
 # --- Line 1: OpenShell tag + commit ---
 read -r pin_tag pin_commit < <(head -1 "${pin_file}")
@@ -71,7 +75,8 @@ fi
 
 # 0. The compiled-in default pin must match the pin file.
 version_go="${repo_root}/internal/version/version.go"
-if ! grep -qE '^\s*const\s+defaultOpenShellPin\s*=\s*"'"${pin_tag}"'"' "${version_go}"; then
+escaped_pin_tag="$(printf '%s' "${pin_tag}" | sed 's/[.[\*^$()+?{|]/\\&/g')"
+if ! grep -qE '^[[:space:]]*const[[:space:]]+defaultOpenShellPin[[:space:]]*=[[:space:]]*"'"${escaped_pin_tag}"'"' "${version_go}"; then
   echo "verify-pin: internal/version/version.go defaultOpenShellPin != ${pin_tag}" >&2
   grep "defaultOpenShellPin" "${version_go}" >&2 || true
   exit 1
@@ -79,15 +84,21 @@ fi
 echo "verify-pin: source default pin matches ${pin_tag} — OK"
 
 # 1. Verify go.mod SDK dependency matches the sdk-go pin (exact version comparison).
-gomod_sdk_version="$(awk '/github\.com\/ai-openshell\/sdk-go[[:space:]]/ {print $2}' "${go_mod}")"
-if [[ -n "${gomod_sdk_version}" ]]; then
-  if [[ "${gomod_sdk_version}" != "${sdk_tag}" ]]; then
-    echo "verify-pin: go.mod SDK version ${gomod_sdk_version} != pinned ${sdk_tag}" >&2
-    exit 1
-  fi
-  echo "verify-pin: go.mod SDK version matches ${sdk_tag} — OK"
-else
-  echo "verify-pin: SDK not yet a go.mod dependency — skipping SDK version cross-check"
+gomod_sdk_version="$(awk '/github[.]com\/ai-openshell\/sdk-go[[:space:]]/ {print $2}' "${go_mod}")"
+if [[ -z "${gomod_sdk_version}" ]]; then
+  echo "verify-pin: go.mod does not require github.com/ai-openshell/sdk-go — it must be a dependency" >&2
+  exit 1
+fi
+if [[ "${gomod_sdk_version}" != "${sdk_tag}" ]]; then
+  echo "verify-pin: go.mod SDK version ${gomod_sdk_version} != pinned ${sdk_tag}" >&2
+  exit 1
+fi
+echo "verify-pin: go.mod SDK version matches ${sdk_tag} — OK"
+
+# Fail if go.mod has a replace directive for the SDK.
+if grep -qE '^[[:space:]]*replace[[:space:]]+github[.]com/ai-openshell/sdk-go' "${go_mod}"; then
+  echo "verify-pin: go.mod has a replace directive for the SDK — remove it" >&2
+  exit 1
 fi
 
 # Legacy check: fail if old module path still referenced.
@@ -128,6 +139,17 @@ if [[ "${VERIFY_PIN_OFFLINE:-0}" != "1" ]]; then
   echo "verify-pin: sdk-go tag ${sdk_tag} still resolves to ${sdk_commit} — OK"
 else
   echo "verify-pin: VERIFY_PIN_OFFLINE=1 set — skipping upstream tag checks"
+  # Offline binding: verify go.sum records the pinned SDK version.
+  go_sum="${repo_root}/go.sum"
+  if [[ -f "${go_sum}" ]]; then
+    escaped_sdk_tag="$(printf '%s' "${sdk_tag}" | sed 's/[.[\*^$()+?{|]/\\&/g')"
+    if grep -q "github[.]com/ai-openshell/sdk-go ${escaped_sdk_tag}" "${go_sum}"; then
+      echo "verify-pin: go.sum records sdk-go ${sdk_tag} — OK"
+    else
+      echo "verify-pin: go.sum does not record sdk-go ${sdk_tag} — run go mod tidy" >&2
+      exit 1
+    fi
+  fi
 fi
 
 echo "verify-pin: OK"
