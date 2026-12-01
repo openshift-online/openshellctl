@@ -1,38 +1,38 @@
-next_page_token: ''
 sandboxes:
-- annotations: {}
-  configuration_admission: null
-  conditions: []
-  created_at: '2026-11-15 10:30:00'
-  created_from_workload_template: null
-  current_policy_version: 0
-  endpoint_statuses: []
-  exit_code: null
-  host_key_fingerprint: ''
-  id: sb-abc123
-  labels:
-    env: development
-  last_token_grant_failure: null
-  name: dev-workspace
-  phase: Ready
-  provisioning: null
-  resource_version: 0
-  workspace: default
-- annotations: {}
-  configuration_admission: null
-  conditions: []
-  created_at: '2026-11-15 11:30:00'
-  created_from_workload_template: null
-  current_policy_version: 0
-  endpoint_statuses: []
-  exit_code: null
-  host_key_fingerprint: ''
-  id: sb-def456
-  labels:
-    env: ci
-  last_token_grant_failure: null
-  name: build-runner
-  phase: Stopped
-  provisioning: null
-  resource_version: 0
-  workspace: default
+  - id: sb-abc123
+    name: dev-workspace
+    workspace: default
+    host_key_fingerprint: ""
+    labels:
+      env: development
+    annotations: {}
+    resource_version: 0
+    created_at: "2026-11-15 10:30:00"
+    phase: Ready
+    current_policy_version: 0
+    exit_code: null
+    conditions: []
+    endpoint_statuses: []
+    last_token_grant_failure: null
+    configuration_admission: null
+    provisioning: null
+    created_from_workload_template: null
+  - id: sb-def456
+    name: build-runner
+    workspace: default
+    host_key_fingerprint: ""
+    labels:
+      env: ci
+    annotations: {}
+    resource_version: 0
+    created_at: "2026-11-15 11:30:00"
+    phase: Stopped
+    current_policy_version: 0
+    exit_code: null
+    conditions: []
+    endpoint_statuses: []
+    last_token_grant_failure: null
+    configuration_admission: null
+    provisioning: null
+    created_from_workload_template: null
+next_page_token: ""

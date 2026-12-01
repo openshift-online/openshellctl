@@ -22,5 +22,8 @@
   "main_process_instance_id": "",
   "restart_count": 0,
   "next_restart_at_ms": 0,
-  "main_process_started_at_ms": 0
+  "main_process_started_at_ms": 0,
+  "policy_source": "sandbox",
+  "revision": null,
+  "policy": null
 }

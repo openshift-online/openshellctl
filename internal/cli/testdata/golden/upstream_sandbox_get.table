@@ -11,3 +11,4 @@ Sandbox:
   Next restart: -
   Labels:
     env: development
+  Policy source: sandbox
