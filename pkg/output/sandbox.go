@@ -45,6 +45,34 @@ func RenderSandboxYAML(w io.Writer, s *types.Sandbox) error {
 	return err
 }
 
+// sandboxCreateMap builds the 18-key map for sandbox create JSON+YAML: the 17
+// keys from sandboxMap plus service_urls.
+func sandboxCreateMap(s *types.Sandbox) map[string]any {
+	m := sandboxMap(s)
+	m["service_urls"] = emptyMapIfNil(s.ServiceURLs)
+	return m
+}
+
+// RenderSandboxCreateJSON writes the sandbox create JSON view (sandboxMap + service_urls).
+func RenderSandboxCreateJSON(w io.Writer, s *types.Sandbox) error {
+	data, err := marshalSortedJSON(sandboxCreateMap(s))
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
+}
+
+// RenderSandboxCreateYAML writes the sandbox create YAML view (sandboxMap + service_urls).
+func RenderSandboxCreateYAML(w io.Writer, s *types.Sandbox) error {
+	data, err := yaml.Marshal(sandboxCreateMap(s))
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
+}
+
 // RenderSandboxListJSON writes the sandbox list as a single JSON document with
 // an envelope matching the upstream openshell CLI v0.1.10 shape: a mapping with
 // keys "sandboxes" (sequence) and "next_page_token" (empty string).

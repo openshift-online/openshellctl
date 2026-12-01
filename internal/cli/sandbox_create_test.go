@@ -173,8 +173,10 @@ func TestSandboxCreate_JSONOutputHas18Keys(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	gw := mock.NewMockGateway(ctrl)
 	gw.EXPECT().CreateSandbox(gomock.Any(), "default", "sb-json", gomock.Any(), gomock.Any()).
-		Return(&types.Sandbox{ID: "id-json", Name: "sb-json", Workspace: "default",
-			Status: types.SandboxStatus{Phase: types.SandboxReady}}, nil)
+		Return(&types.Sandbox{
+			ID: "id-json", Name: "sb-json", Workspace: "default",
+			Status: types.SandboxStatus{Phase: types.SandboxReady},
+		}, nil)
 
 	out, err := runCmdWithGateway(t, cliDeps{Gateway: gw}, "sandbox", "create",
 		"--name", "sb-json", "--from", "python", "--detach", "-o", "json")
@@ -206,8 +208,10 @@ func TestSandboxGet_JSONOutputHas25Keys(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	gw := mock.NewMockGateway(ctrl)
 	gw.EXPECT().GetSandbox(gomock.Any(), "default", "sb-detail").
-		Return(&types.Sandbox{ID: "id-detail", Name: "sb-detail", Workspace: "default",
-			Status: types.SandboxStatus{Phase: types.SandboxReady}}, nil)
+		Return(&types.Sandbox{
+			ID: "id-detail", Name: "sb-detail", Workspace: "default",
+			Status: types.SandboxStatus{Phase: types.SandboxReady},
+		}, nil)
 	gw.EXPECT().GetSandboxConfig(gomock.Any(), "default", "sb-detail").
 		Return((*types.SandboxConfig)(nil), nil)
 
