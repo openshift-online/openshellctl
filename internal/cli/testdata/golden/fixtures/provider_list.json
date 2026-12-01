@@ -1,0 +1,17 @@
+{
+  "providers": [
+    {
+      "id": "",
+      "name": "my-openai",
+      "workspace": "default",
+      "type": "openai",
+      "created_at": "0001-01-01T00:00:00Z",
+      "resource_version": 0,
+      "spec": {
+        "credentials": {},
+        "config": {},
+        "credential_handles": {}
+      }
+    }
+  ]
+}

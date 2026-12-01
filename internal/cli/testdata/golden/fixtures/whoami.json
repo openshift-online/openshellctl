@@ -1,0 +1,7 @@
+{
+  "subject": "user@example.com",
+  "display_name": "Test User",
+  "identity_provider": "https://auth.example.com",
+  "roles": ["admin", "user"],
+  "scopes": ["read", "write"]
+}
