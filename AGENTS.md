@@ -12,7 +12,7 @@ make lint               # golangci-lint
 make test-race          # tests with race detector
 make coverage           # coverage report
 make test-coverage-threshold  # enforce coverage minimums
-make verify             # pin + tidy + generate checks
+make verify             # pin + tidy + generate + parity checks
 make test-all           # all of the above
 ```
 
@@ -35,7 +35,10 @@ pkg/transfer/           # SSH file transfer (upload/download/connect/exec)
 internal/version/       # build metadata (version, commit, pin)
 docs/plans/             # design docs and implementation plan
 hack/                   # verification scripts, pins
-hack/parity/            # upstream CLI parity tracking
+hack/parity/            # upstream CLI parity tracking (JSON + extensions)
+hack/parity/extract/    # Rust clap→JSON extractor (Go, table-tested)
+internal/cli/testdata/golden/  # golden output regression files
+docs/golden-output-runbook.md  # runbook for golden output workflow
 build/                  # Dockerfile
 ```
 
