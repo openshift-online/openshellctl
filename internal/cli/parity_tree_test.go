@@ -464,6 +464,10 @@ func staleFlagGapReason(
 		return "command not classified as implemented"
 	}
 
+	if globalFlags[flagLong] {
+		return "flag is an upstream global flag"
+	}
+
 	upstream := findUpstreamLeaf(upstreamCmds, cmdPath)
 	if upstream == nil {
 		return "command not found in upstream tree"
@@ -507,6 +511,7 @@ func TestStaleFlagGapReason_Unit(t *testing.T) {
 			Flags: []upstreamTreeFlag{
 				{Long: "name"},
 				{Long: "template"},
+				{Long: "verbose"},
 			},
 		},
 		{
@@ -526,7 +531,9 @@ func TestStaleFlagGapReason_Unit(t *testing.T) {
 		"sandbox/delete": deleteCmd,
 	}
 
-	globalFlags := map[string]bool{}
+	globalFlags := map[string]bool{
+		"verbose": true,
+	}
 
 	tests := []struct {
 		name     string
@@ -563,6 +570,12 @@ func TestStaleFlagGapReason_Unit(t *testing.T) {
 			cmdPath:  "sandbox/delete",
 			flagLong: "force",
 			wantMsg:  "flag now registered in cobra (gap closed)",
+		},
+		{
+			name:     "flag is upstream global",
+			cmdPath:  "sandbox/create",
+			flagLong: "verbose",
+			wantMsg:  "flag is an upstream global flag",
 		},
 	}
 
