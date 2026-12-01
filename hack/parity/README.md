@@ -14,7 +14,7 @@ manifest used by the parity tests in `internal/cli/`.
   emits the JSON above. See `extract/main.go`.
 - **`extract/testdata/main_v0.1.10.rs`** — Vendored upstream `main.rs` from
   [`ai-openshell/openshell`](https://github.com/ai-openshell/openshell) at
-  tag `v0.1.10`.
+  tag `v0.1.10` (commit `152c59d3178039e3fbb4a5595f9fff7216a6be92`).
 - **`extract/testdata/main_v0.1.5.rs`** — Same, at tag `v0.1.5`.
 
 ## The two-line `hack/openshell-pin` format
@@ -51,7 +51,7 @@ committed JSON. If the diff is non-empty, the JSON is stale.
 3. Update line 1 of `hack/openshell-pin` with the new tag and commit SHA.
 4. Update line 2 if the SDK tag also changes.
 5. Update `internal/version/version.go` `defaultOpenShellPin` constant.
-6. Update the `upstreamPinTag` constant in `internal/cli/parity_tree_test.go`.
+6. Update the `upstreamPinTag` constant in `internal/cli/parity_classifications_test.go`.
 7. Regenerate: `go run ./hack/parity/extract/ --tag <new-tag> hack/parity/extract/testdata/main_<new-tag>.rs > hack/parity/upstream_cli_<new-tag>.json`
 8. Run `make verify` to confirm everything is consistent.
 
