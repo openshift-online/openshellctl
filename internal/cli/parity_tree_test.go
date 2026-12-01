@@ -20,11 +20,21 @@ type upstreamTreeCmd = parity.CommandDef
 type upstreamTreeFlag = parity.Flag
 type upstreamTreePos = parity.Positional
 
+// classificationStatus is a typed constant for command implementation status.
+type classificationStatus string
+
+const (
+	statusImplemented   classificationStatus = "implemented"
+	statusUnimplemented classificationStatus = "unimplemented"
+	statusExcluded      classificationStatus = "excluded"
+	statusKnownGap      classificationStatus = "known_gap"
+)
+
 // commandClassification is the status of an upstream command in openshellctl.
 type commandClassification struct {
-	Status     string // "implemented", "unimplemented", "excluded"
-	CardID     string // MCS-XXXX for unimplemented
-	DecisionID string // D2 etc for excluded
+	Status     classificationStatus // statusImplemented / statusUnimplemented / statusExcluded
+	CardID     string               // MCS-XXXX for unimplemented
+	DecisionID string               // D2 etc for excluded
 }
 
 // upstreamCommandClassifications maps "path/to/command" (e.g. "sandbox/create")
@@ -34,137 +44,137 @@ type commandClassification struct {
 
 var upstreamCommandClassifications = map[string]commandClassification{
 	// Sandbox commands
-	"sandbox/create":     {Status: "implemented"},
-	"sandbox/get":        {Status: "implemented"},
-	"sandbox/list":       {Status: "implemented"},
-	"sandbox/delete":     {Status: "implemented"},
-	"sandbox/stop":       {Status: "implemented"},
-	"sandbox/start":      {Status: "implemented"},
-	"sandbox/exec":       {Status: "implemented"},
-	"sandbox/connect":    {Status: "implemented"},
-	"sandbox/upload":     {Status: "implemented"},
-	"sandbox/download":   {Status: "implemented"},
-	"sandbox/ssh-config": {Status: "implemented"},
-	"sandbox/suspend":    {Status: "unimplemented", CardID: "MCS-1637"},
-	"sandbox/resume":     {Status: "unimplemented", CardID: "MCS-1638"},
+	"sandbox/create":     {Status: statusImplemented},
+	"sandbox/get":        {Status: statusImplemented},
+	"sandbox/list":       {Status: statusImplemented},
+	"sandbox/delete":     {Status: statusImplemented},
+	"sandbox/stop":       {Status: statusImplemented},
+	"sandbox/start":      {Status: statusImplemented},
+	"sandbox/exec":       {Status: statusImplemented},
+	"sandbox/connect":    {Status: statusImplemented},
+	"sandbox/upload":     {Status: statusImplemented},
+	"sandbox/download":   {Status: statusImplemented},
+	"sandbox/ssh-config": {Status: statusImplemented},
+	"sandbox/suspend":    {Status: statusUnimplemented, CardID: "MCS-1637"},
+	"sandbox/resume":     {Status: statusUnimplemented, CardID: "MCS-1638"},
 
 	// Sandbox provider subcommands
-	"sandbox/provider/list":   {Status: "implemented"},
-	"sandbox/provider/attach": {Status: "implemented"},
-	"sandbox/provider/detach": {Status: "implemented"},
-	"sandbox/provider/status": {Status: "unimplemented", CardID: "MCS-1639"},
+	"sandbox/provider/list":   {Status: statusImplemented},
+	"sandbox/provider/attach": {Status: statusImplemented},
+	"sandbox/provider/detach": {Status: statusImplemented},
+	"sandbox/provider/status": {Status: statusUnimplemented, CardID: "MCS-1639"},
 
 	// Sandbox template subcommands
-	"sandbox/template/create": {Status: "unimplemented", CardID: "MCS-1640"},
-	"sandbox/template/get":    {Status: "unimplemented", CardID: "MCS-1641"},
-	"sandbox/template/list":   {Status: "unimplemented", CardID: "MCS-1642"},
-	"sandbox/template/delete": {Status: "unimplemented", CardID: "MCS-1643"},
+	"sandbox/template/create": {Status: statusUnimplemented, CardID: "MCS-1640"},
+	"sandbox/template/get":    {Status: statusUnimplemented, CardID: "MCS-1641"},
+	"sandbox/template/list":   {Status: statusUnimplemented, CardID: "MCS-1642"},
+	"sandbox/template/delete": {Status: statusUnimplemented, CardID: "MCS-1643"},
 
 	// Top-level logs (leaf at top level)
-	"logs": {Status: "implemented"},
+	"logs": {Status: statusImplemented},
 
 	// Policy commands
-	"policy/lint":   {Status: "implemented"},
-	"policy/set":    {Status: "unimplemented", CardID: "MCS-1667"},
-	"policy/update": {Status: "unimplemented", CardID: "MCS-1669"},
-	"policy/get":    {Status: "unimplemented", CardID: "MCS-1665"},
-	"policy/list":   {Status: "unimplemented", CardID: "MCS-1666"},
-	"policy/delete": {Status: "unimplemented", CardID: "MCS-1668"},
+	"policy/lint":   {Status: statusImplemented},
+	"policy/set":    {Status: statusUnimplemented, CardID: "MCS-1667"},
+	"policy/update": {Status: statusUnimplemented, CardID: "MCS-1669"},
+	"policy/get":    {Status: statusUnimplemented, CardID: "MCS-1665"},
+	"policy/list":   {Status: statusUnimplemented, CardID: "MCS-1666"},
+	"policy/delete": {Status: statusUnimplemented, CardID: "MCS-1668"},
 
 	// Settings commands
-	"settings/get":    {Status: "unimplemented", CardID: "MCS-1674"},
-	"settings/set":    {Status: "unimplemented", CardID: "MCS-1675"},
-	"settings/delete": {Status: "unimplemented", CardID: "MCS-1676"},
+	"settings/get":    {Status: statusUnimplemented, CardID: "MCS-1674"},
+	"settings/set":    {Status: statusUnimplemented, CardID: "MCS-1675"},
+	"settings/delete": {Status: statusUnimplemented, CardID: "MCS-1676"},
 
 	// Rule commands
-	"rule/get":         {Status: "unimplemented", CardID: "MCS-1677"},
-	"rule/approve":     {Status: "unimplemented", CardID: "MCS-1678"},
-	"rule/reject":      {Status: "unimplemented", CardID: "MCS-1679"},
-	"rule/approve-all": {Status: "unimplemented", CardID: "MCS-1680"},
-	"rule/clear":       {Status: "unimplemented", CardID: "MCS-1681"},
-	"rule/history":     {Status: "unimplemented", CardID: "MCS-1682"},
+	"rule/get":         {Status: statusUnimplemented, CardID: "MCS-1677"},
+	"rule/approve":     {Status: statusUnimplemented, CardID: "MCS-1678"},
+	"rule/reject":      {Status: statusUnimplemented, CardID: "MCS-1679"},
+	"rule/approve-all": {Status: statusUnimplemented, CardID: "MCS-1680"},
+	"rule/clear":       {Status: statusUnimplemented, CardID: "MCS-1681"},
+	"rule/history":     {Status: statusUnimplemented, CardID: "MCS-1682"},
 
 	// Provider commands
-	"provider/create":        {Status: "implemented"},
-	"provider/get":           {Status: "implemented"},
-	"provider/list":          {Status: "implemented"},
-	"provider/update":        {Status: "implemented"},
-	"provider/delete":        {Status: "implemented"},
-	"provider/list-profiles": {Status: "unimplemented", CardID: "MCS-1657"},
+	"provider/create":        {Status: statusImplemented},
+	"provider/get":           {Status: statusImplemented},
+	"provider/list":          {Status: statusImplemented},
+	"provider/update":        {Status: statusImplemented},
+	"provider/delete":        {Status: statusImplemented},
+	"provider/list-profiles": {Status: statusUnimplemented, CardID: "MCS-1657"},
 
 	// Provider profile subcommands (under provider/profile/)
-	"provider/profile/list":     {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/describe": {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/export":   {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/import":   {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/update":   {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/lint":     {Status: "unimplemented", CardID: "MCS-1656"},
-	"provider/profile/delete":   {Status: "unimplemented", CardID: "MCS-1656"},
+	"provider/profile/list":     {Status: statusUnimplemented, CardID: "MCS-1656"},
+	"provider/profile/describe": {Status: statusUnimplemented, CardID: "MCS-1656"},
+	"provider/profile/export":   {Status: statusUnimplemented, CardID: "MCS-1656"},
+	"provider/profile/import":   {Status: statusUnimplemented, CardID: "MCS-1656"},
+	"provider/profile/update":   {Status: statusUnimplemented, CardID: "MCS-1656"},
+	"provider/profile/lint":     {Status: statusUnimplemented, CardID: "MCS-1656"},
+	"provider/profile/delete":   {Status: statusUnimplemented, CardID: "MCS-1656"},
 
 	// Provider refresh subcommands
-	"provider/refresh/status":         {Status: "unimplemented", CardID: "MCS-1658"},
-	"provider/refresh/configure":      {Status: "unimplemented", CardID: "MCS-1659"},
-	"provider/refresh/rotate":         {Status: "unimplemented", CardID: "MCS-1660"},
-	"provider/refresh/delete":         {Status: "unimplemented", CardID: "MCS-1661"},
-	"provider/refresh/inline-secrets": {Status: "unimplemented", CardID: "MCS-1662"},
+	"provider/refresh/status":         {Status: statusUnimplemented, CardID: "MCS-1658"},
+	"provider/refresh/configure":      {Status: statusUnimplemented, CardID: "MCS-1659"},
+	"provider/refresh/rotate":         {Status: statusUnimplemented, CardID: "MCS-1660"},
+	"provider/refresh/delete":         {Status: statusUnimplemented, CardID: "MCS-1661"},
+	"provider/refresh/inline-secrets": {Status: statusUnimplemented, CardID: "MCS-1662"},
 
 	// Profile commands (top-level)
-	"profile/list":     {Status: "unimplemented", CardID: "MCS-1649"},
-	"profile/describe": {Status: "unimplemented", CardID: "MCS-1650"},
-	"profile/export":   {Status: "unimplemented", CardID: "MCS-1651"},
-	"profile/import":   {Status: "unimplemented", CardID: "MCS-1652"},
-	"profile/update":   {Status: "unimplemented", CardID: "MCS-1653"},
-	"profile/lint":     {Status: "unimplemented", CardID: "MCS-1654"},
-	"profile/delete":   {Status: "unimplemented", CardID: "MCS-1655"},
+	"profile/list":     {Status: statusUnimplemented, CardID: "MCS-1649"},
+	"profile/describe": {Status: statusUnimplemented, CardID: "MCS-1650"},
+	"profile/export":   {Status: statusUnimplemented, CardID: "MCS-1651"},
+	"profile/import":   {Status: statusUnimplemented, CardID: "MCS-1652"},
+	"profile/update":   {Status: statusUnimplemented, CardID: "MCS-1653"},
+	"profile/lint":     {Status: statusUnimplemented, CardID: "MCS-1654"},
+	"profile/delete":   {Status: statusUnimplemented, CardID: "MCS-1655"},
 
 	// Workspace commands
-	"workspace/create": {Status: "unimplemented", CardID: "MCS-1683"},
-	"workspace/get":    {Status: "unimplemented", CardID: "MCS-1684"},
-	"workspace/list":   {Status: "unimplemented", CardID: "MCS-1685"},
-	"workspace/delete": {Status: "unimplemented", CardID: "MCS-1686"},
+	"workspace/create": {Status: statusUnimplemented, CardID: "MCS-1683"},
+	"workspace/get":    {Status: statusUnimplemented, CardID: "MCS-1684"},
+	"workspace/list":   {Status: statusUnimplemented, CardID: "MCS-1685"},
+	"workspace/delete": {Status: statusUnimplemented, CardID: "MCS-1686"},
 
 	// Workspace member subcommands
-	"workspace/member/add":    {Status: "unimplemented", CardID: "MCS-1687"},
-	"workspace/member/remove": {Status: "unimplemented", CardID: "MCS-1688"},
-	"workspace/member/list":   {Status: "unimplemented", CardID: "MCS-1689"},
+	"workspace/member/add":    {Status: statusUnimplemented, CardID: "MCS-1687"},
+	"workspace/member/remove": {Status: statusUnimplemented, CardID: "MCS-1688"},
+	"workspace/member/list":   {Status: statusUnimplemented, CardID: "MCS-1689"},
 
 	// Secret commands
-	"secret/create": {Status: "unimplemented", CardID: "MCS-1691"},
-	"secret/update": {Status: "unimplemented", CardID: "MCS-1692"},
-	"secret/get":    {Status: "unimplemented", CardID: "MCS-1693"},
-	"secret/list":   {Status: "unimplemented", CardID: "MCS-1694"},
-	"secret/delete": {Status: "unimplemented", CardID: "MCS-1695"},
+	"secret/create": {Status: statusUnimplemented, CardID: "MCS-1691"},
+	"secret/update": {Status: statusUnimplemented, CardID: "MCS-1692"},
+	"secret/get":    {Status: statusUnimplemented, CardID: "MCS-1693"},
+	"secret/list":   {Status: statusUnimplemented, CardID: "MCS-1694"},
+	"secret/delete": {Status: statusUnimplemented, CardID: "MCS-1695"},
 
 	// Gateway commands
-	"gateway/add":    {Status: "implemented"},
-	"gateway/remove": {Status: "implemented"},
-	"gateway/login":  {Status: "implemented"},
-	"gateway/logout": {Status: "implemented"},
-	"gateway/select": {Status: "implemented"},
-	"gateway/info":   {Status: "unimplemented", CardID: "MCS-1710"},
-	"gateway/list":   {Status: "implemented"},
+	"gateway/add":    {Status: statusImplemented},
+	"gateway/remove": {Status: statusImplemented},
+	"gateway/login":  {Status: statusImplemented},
+	"gateway/logout": {Status: statusImplemented},
+	"gateway/select": {Status: statusImplemented},
+	"gateway/info":   {Status: statusUnimplemented, CardID: "MCS-1710"},
+	"gateway/list":   {Status: statusImplemented},
 
 	// Forward commands
-	"forward/start":   {Status: "unimplemented", CardID: "MCS-1701"},
-	"forward/stop":    {Status: "unimplemented", CardID: "MCS-1704"},
-	"forward/list":    {Status: "unimplemented", CardID: "MCS-1703"},
-	"forward/service": {Status: "unimplemented", CardID: "MCS-1700"},
+	"forward/start":   {Status: statusUnimplemented, CardID: "MCS-1701"},
+	"forward/stop":    {Status: statusUnimplemented, CardID: "MCS-1704"},
+	"forward/list":    {Status: statusUnimplemented, CardID: "MCS-1703"},
+	"forward/service": {Status: statusUnimplemented, CardID: "MCS-1700"},
 
 	// Service commands
-	"service/expose": {Status: "unimplemented", CardID: "MCS-1696"},
-	"service/list":   {Status: "unimplemented", CardID: "MCS-1697"},
-	"service/get":    {Status: "unimplemented", CardID: "MCS-1698"},
-	"service/delete": {Status: "unimplemented", CardID: "MCS-1699"},
+	"service/expose": {Status: statusUnimplemented, CardID: "MCS-1696"},
+	"service/list":   {Status: statusUnimplemented, CardID: "MCS-1697"},
+	"service/get":    {Status: statusUnimplemented, CardID: "MCS-1698"},
+	"service/delete": {Status: statusUnimplemented, CardID: "MCS-1699"},
 
 	// Top-level leaf commands
-	"status":       {Status: "unimplemented", CardID: "MCS-1711"},
-	"whoami":       {Status: "implemented"},
-	"doctor/check": {Status: "unimplemented", CardID: "MCS-1712"},
-	"completions":  {Status: "unimplemented", CardID: "MCS-1713"},
+	"status":       {Status: statusUnimplemented, CardID: "MCS-1711"},
+	"whoami":       {Status: statusImplemented},
+	"doctor/check": {Status: statusUnimplemented, CardID: "MCS-1712"},
+	"completions":  {Status: statusUnimplemented, CardID: "MCS-1713"},
 	// Excluded
-	"term": {Status: "excluded", DecisionID: "D2"},
+	"term": {Status: statusExcluded, DecisionID: "D2"},
 	// Unimplemented top-level
-	"ssh-proxy": {Status: "unimplemented", CardID: "MCS-1626"},
+	"ssh-proxy": {Status: statusUnimplemented, CardID: "MCS-1626"},
 }
 
 func loadUpstreamTree(t *testing.T) upstreamCLITree {
@@ -253,7 +263,7 @@ func TestParityTree_ImplementedCommandsExist(t *testing.T) {
 	cobraTree := collectCobraTree(root)
 
 	for path, class := range upstreamCommandClassifications {
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			continue
 		}
 		if _, ok := cobraTree[path]; !ok {
@@ -266,7 +276,7 @@ func TestParityTree_ImplementedCommandsExist(t *testing.T) {
 // tracking card.
 func TestParityTree_UnimplementedHaveCardIDs(t *testing.T) {
 	for path, class := range upstreamCommandClassifications {
-		if class.Status == "unimplemented" && class.CardID == "" {
+		if class.Status == statusUnimplemented && class.CardID == "" {
 			t.Errorf("unimplemented command %q has no CardID", path)
 		}
 	}
@@ -276,7 +286,7 @@ func TestParityTree_UnimplementedHaveCardIDs(t *testing.T) {
 // decision reference.
 func TestParityTree_ExcludedHaveDecisionIDs(t *testing.T) {
 	for path, class := range upstreamCommandClassifications {
-		if class.Status == "excluded" && class.DecisionID == "" {
+		if class.Status == statusExcluded && class.DecisionID == "" {
 			t.Errorf("excluded command %q has no DecisionID", path)
 		}
 	}
@@ -432,7 +442,7 @@ func staleFlagGapReason(
 	if !ok {
 		return "command path not classified"
 	}
-	if class.Status != "implemented" {
+	if class.Status != statusImplemented {
 		return "command not classified as implemented"
 	}
 
@@ -471,9 +481,9 @@ func staleFlagGapReason(
 // with synthetic inputs.
 func TestStaleFlagGapReason_Unit(t *testing.T) {
 	classifications := map[string]commandClassification{
-		"sandbox/create": {Status: "implemented"},
-		"sandbox/delete": {Status: "implemented"},
-		"sandbox/resume": {Status: "unimplemented", CardID: "MCS-1638"},
+		"sandbox/create": {Status: statusImplemented},
+		"sandbox/delete": {Status: statusImplemented},
+		"sandbox/resume": {Status: statusUnimplemented, CardID: "MCS-1638"},
 	}
 
 	upstreamCmds := []upstreamTreeCmd{
@@ -627,7 +637,7 @@ func TestParityTree_ImplementedCommandFlagsExist(t *testing.T) {
 
 	var known, unknown int
 	for path, class := range upstreamCommandClassifications {
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			continue
 		}
 		cobraCmd, ok := cobraTree[path]
@@ -699,11 +709,11 @@ func TestParityTree_Summary(t *testing.T) {
 	var implemented, unimplemented, excluded int
 	for _, class := range upstreamCommandClassifications {
 		switch class.Status {
-		case "implemented":
+		case statusImplemented:
 			implemented++
-		case "unimplemented":
+		case statusUnimplemented:
 			unimplemented++
-		case "excluded":
+		case statusExcluded:
 			excluded++
 		}
 	}
@@ -733,7 +743,7 @@ func TestParityTree_ImplementedCommandPositionals(t *testing.T) {
 
 	var matched, known, unknown int
 	for path, class := range upstreamCommandClassifications {
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			continue
 		}
 		upstream := findUpstreamLeaf(tree.Commands, path)
@@ -784,7 +794,7 @@ func TestParityTree_ImplementedFlagShorts(t *testing.T) {
 
 	var matched, known, unknown int
 	for path, class := range upstreamCommandClassifications {
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			continue
 		}
 		cobraCmd, ok := cobraTree[path]
@@ -1106,7 +1116,7 @@ func TestParityTree_ImplementedFlagConflicts(t *testing.T) {
 
 	var enforced, known, unknown int
 	for path, class := range upstreamCommandClassifications {
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			continue
 		}
 		upstream := findUpstreamLeaf(tree.Commands, path)
@@ -1164,7 +1174,7 @@ func TestParityTree_ImplementedFlagRequires(t *testing.T) {
 
 	var enforced, known, unknown int
 	for path, class := range upstreamCommandClassifications {
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			continue
 		}
 		upstream := findUpstreamLeaf(tree.Commands, path)
@@ -1240,7 +1250,7 @@ func TestParityTree_ImplementedFlagDefaults(t *testing.T) {
 
 	var matched, known, unknown int
 	for path, class := range upstreamCommandClassifications {
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			continue
 		}
 		cobraCmd, ok := cobraTree[path]
@@ -1296,7 +1306,7 @@ func TestParityTree_NoStaleKnownConflictGaps(t *testing.T) {
 			t.Errorf("knownConflictGaps[%q] (card %s): command path not classified — stale entry", key, cardID)
 			continue
 		}
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			t.Errorf("knownConflictGaps[%q] (card %s): command not classified as implemented — stale entry", key, cardID)
 			continue
 		}
@@ -1356,7 +1366,7 @@ func TestParityTree_NoStaleKnownRequiresGaps(t *testing.T) {
 			t.Errorf("knownRequiresGaps[%q] (card %s): command path not classified — stale entry", key, cardID)
 			continue
 		}
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			t.Errorf("knownRequiresGaps[%q] (card %s): command not classified as implemented — stale entry", key, cardID)
 			continue
 		}
@@ -1423,7 +1433,7 @@ func TestParityTree_NoStaleKnownDefaultGaps(t *testing.T) {
 			t.Errorf("knownDefaultGaps[%q] (card %s): command path not classified — stale entry", key, cardID)
 			continue
 		}
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			t.Errorf("knownDefaultGaps[%q] (card %s): command not classified as implemented — stale entry", key, cardID)
 			continue
 		}
@@ -1490,7 +1500,7 @@ func TestParityTree_NoStaleKnownShortFlagGaps(t *testing.T) {
 			t.Errorf("knownShortFlagGaps[%q] (card %s): command path not classified — stale entry", key, cardID)
 			continue
 		}
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			t.Errorf("knownShortFlagGaps[%q] (card %s): command not classified as implemented — stale entry", key, cardID)
 			continue
 		}
@@ -1533,23 +1543,23 @@ func TestParityTree_NoStaleKnownShortFlagGaps(t *testing.T) {
 // globalFlagClassification is the status of an upstream global flag in
 // openshellctl.
 type globalFlagClassification struct {
-	Status     string // "implemented", "known_gap", "excluded"
-	CardID     string // MCS-XXXX for known_gap
-	DecisionID string // for excluded
+	Status     classificationStatus // statusImplemented, etc.
+	CardID     string               // MCS-XXXX for known_gap
+	DecisionID string               // for excluded
 }
 
 // upstreamGlobalFlagClassifications maps upstream global flag long names to
 // their implementation status in openshellctl. Every upstream global flag
 // must appear here.
 var upstreamGlobalFlagClassifications = map[string]globalFlagClassification{
-	"gateway":          {Status: "implemented"},
-	"gateway-endpoint": {Status: "implemented"},
-	"gateway-insecure": {Status: "implemented"},
-	"workspace":        {Status: "implemented"},
-	"verbose":          {Status: "implemented"},
-	"color":            {Status: "known_gap", CardID: "MCS-1716"},
-	"help":             {Status: "excluded", DecisionID: "cobra-builtin"},
-	"version":          {Status: "excluded", DecisionID: "cobra-builtin"},
+	"gateway":          {Status: statusImplemented},
+	"gateway-endpoint": {Status: statusImplemented},
+	"gateway-insecure": {Status: statusImplemented},
+	"workspace":        {Status: statusImplemented},
+	"verbose":          {Status: statusImplemented},
+	"color":            {Status: statusKnownGap, CardID: "MCS-1716"},
+	"help":             {Status: statusExcluded, DecisionID: "cobra-builtin-help-version"},
+	"version":          {Status: statusExcluded, DecisionID: "cobra-builtin-help-version"},
 }
 
 // TestParityTree_EveryGlobalFlagClassified ensures every upstream global flag
@@ -1586,7 +1596,7 @@ func TestParityTree_ImplementedGlobalFlagsExist(t *testing.T) {
 
 	for _, gf := range tree.GlobalFlags {
 		class, ok := upstreamGlobalFlagClassifications[gf.Long]
-		if !ok || class.Status != "implemented" {
+		if !ok || class.Status != statusImplemented {
 			continue
 		}
 		f := root.PersistentFlags().Lookup(gf.Long)
@@ -1687,7 +1697,7 @@ func TestParityTree_CobraFlagsAreDocumented(t *testing.T) {
 
 	var documented, undocumented int
 	for path, class := range upstreamCommandClassifications {
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			continue
 		}
 		cobraCmd, ok := cobraTree[path]
@@ -1751,7 +1761,7 @@ func TestParityTree_ImplementedCommandAliases(t *testing.T) {
 		for _, cmd := range cmds {
 			path := strings.Join(cmd.Path, "/")
 			class, ok := upstreamCommandClassifications[path]
-			if !ok || class.Status != "implemented" {
+			if !ok || class.Status != statusImplemented {
 				checkAliases(cmd.Children)
 				continue
 			}
@@ -1795,7 +1805,7 @@ func TestParityTree_ImplementedCommandHidden(t *testing.T) {
 		for _, cmd := range cmds {
 			path := strings.Join(cmd.Path, "/")
 			class, ok := upstreamCommandClassifications[path]
-			if !ok || class.Status != "implemented" {
+			if !ok || class.Status != statusImplemented {
 				checkHidden(cmd.Children)
 				continue
 			}
@@ -1831,7 +1841,7 @@ func TestParityTree_NoStaleKnownPositionalGaps(t *testing.T) {
 			t.Errorf("knownPositionalGaps[%q] (card %s): command path not classified — stale entry", cmdPath, cardID)
 			continue
 		}
-		if class.Status != "implemented" {
+		if class.Status != statusImplemented {
 			t.Errorf("knownPositionalGaps[%q] (card %s): command not classified as implemented — stale entry", cmdPath, cardID)
 			continue
 		}
