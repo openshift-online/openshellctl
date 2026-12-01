@@ -591,6 +591,40 @@ func TestGolden_UpstreamDerivationIntegrity(t *testing.T) {
 		}
 	})
 
+	t.Run("yaml_no_trailing_newline", func(t *testing.T) {
+		for _, name := range []string{
+			"upstream_sandbox_list.yaml",
+			"upstream_provider_list.yaml",
+		} {
+			t.Run(name, func(t *testing.T) {
+				data, err := os.ReadFile(filepath.Join("testdata", "golden", name))
+				if err != nil {
+					t.Fatalf("read golden: %v", err)
+				}
+				if len(data) > 0 && data[len(data)-1] == '\n' {
+					t.Errorf("%s must not end with a newline byte (noyalib value_to_string appends none; upstream uses print not println)", name)
+				}
+			})
+		}
+	})
+
+	t.Run("yaml_single_quoted_timestamps", func(t *testing.T) {
+		data, err := os.ReadFile(filepath.Join("testdata", "golden", "upstream_sandbox_list.yaml"))
+		if err != nil {
+			t.Fatalf("read golden: %v", err)
+		}
+		content := string(data)
+		if !strings.Contains(content, "created_at: '2026-11-15 10:30:00'") {
+			t.Errorf("upstream_sandbox_list.yaml must contain single-quoted created_at: '2026-11-15 10:30:00' (yaml.rs quote_all emits single quotes)")
+		}
+		if !strings.Contains(content, "created_at: '2026-11-15 11:30:00'") {
+			t.Errorf("upstream_sandbox_list.yaml must contain single-quoted created_at: '2026-11-15 11:30:00' (yaml.rs quote_all emits single quotes)")
+		}
+		if strings.Contains(content, `created_at: "`) {
+			t.Errorf("upstream_sandbox_list.yaml must not contain double-quoted created_at (upstream yaml.rs uses single quotes for timestamp-like strings)")
+		}
+	})
+
 	t.Run("yaml_key_order_matches_json", func(t *testing.T) {
 		jsonData, err := os.ReadFile("testdata/golden/upstream_sandbox_list.json")
 		if err != nil {
