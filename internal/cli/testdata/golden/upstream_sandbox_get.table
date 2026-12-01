@@ -1,0 +1,13 @@
+Sandbox:
+
+  Id: sb-abc123
+  Name: dev-workspace
+  Phase: Ready
+  Resource version: 0
+  Restart policy: never
+  Main process instance: -
+  Last exit code: -
+  Restart count: 0
+  Next restart: -
+  Labels:
+    env: development

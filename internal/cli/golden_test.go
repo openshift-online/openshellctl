@@ -17,7 +17,7 @@ import (
 	"github.com/openshift-online/openshellctl/pkg/gateway/mock"
 )
 
-var updateGolden = flag.Bool("update-golden", false, "overwrite golden files with actual output")
+var updateGolden = flag.Bool("update-golden", false, "overwrite golden files with actual output (never overwrites derived goldens)")
 
 // --- Fixture loading from JSON files ---
 
@@ -214,13 +214,29 @@ func fixtureProviderToType(fp *fixtureProvider) *types.Provider {
 	}
 }
 
+// --- Known golden gaps ---
+
+// knownGoldenGaps maps derived golden file names to the Jira card that owns
+// the fix. The test allows the mismatch only while the gap persists and fails
+// when it no longer differs (so the entry can be removed).
+var knownGoldenGaps = map[string]string{
+	"upstream_sandbox_list.json":  "MCS-1631",
+	"upstream_sandbox_list.yaml":  "MCS-1631",
+	"upstream_sandbox_get.table":  "MCS-1625",
+	"upstream_sandbox_get.json":   "MCS-1625",
+	"upstream_provider_list.json": "MCS-1631",
+	"upstream_provider_list.yaml": "MCS-1631",
+	"upstream_provider_get.table": "MCS-1625",
+}
+
 // --- Golden test driver ---
 
 // goldenCase describes one golden-output comparison.
 type goldenCase struct {
-	Name       string
-	Args       []string
-	SetupGW    func(gw *mock.MockGateway)
+	Name    string
+	Args    []string
+	SetupGW func(gw *mock.MockGateway)
+	// GoldenFile is the path under testdata/golden/.
 	GoldenFile string
 }
 
@@ -242,6 +258,8 @@ func validateJSONOrNDJSON(data []byte) bool {
 	return count > 0
 }
 
+// runGolden runs a command through the cobra tree with an injected MockGateway,
+// captures stdout, and compares byte-for-byte against a golden file.
 func runGolden(t *testing.T, tc goldenCase) {
 	t.Helper()
 
@@ -255,8 +273,12 @@ func runGolden(t *testing.T, tc goldenCase) {
 	}
 
 	goldenPath := filepath.Join("testdata", "golden", tc.GoldenFile)
+	isDerived := strings.HasPrefix(tc.GoldenFile, "upstream_")
 
 	if *updateGolden {
+		if isDerived {
+			t.Fatalf("-update-golden cannot overwrite derived golden %s", goldenPath)
+		}
 		if err := os.MkdirAll(filepath.Dir(goldenPath), 0o755); err != nil {
 			t.Fatalf("mkdir for golden file: %v", err)
 		}
@@ -273,8 +295,17 @@ func runGolden(t *testing.T, tc goldenCase) {
 	}
 
 	if out != string(want) {
+		gapCard, isGap := knownGoldenGaps[tc.GoldenFile]
+		if isDerived && isGap {
+			t.Logf("known gap %s (%s): output differs from upstream-derived golden", tc.GoldenFile, gapCard)
+			return
+		}
 		t.Errorf("output mismatch for %s\n--- want (golden) ---\n%s\n--- got ---\n%s",
 			goldenPath, string(want), out)
+	} else if isDerived {
+		if gapCard, isGap := knownGoldenGaps[tc.GoldenFile]; isGap {
+			t.Errorf("gap %s (%s) is listed in knownGoldenGaps but output now matches — remove it", tc.GoldenFile, gapCard)
+		}
 	}
 }
 
@@ -376,6 +407,107 @@ func TestGolden_OutputFormats(t *testing.T) {
 	}
 }
 
+// TestGolden_UpstreamParity runs the same commands against derived upstream
+// goldens and checks for parity. Known gaps are allowed; unknown differences
+// and stale gap entries both fail.
+func TestGolden_UpstreamParity(t *testing.T) {
+	sandboxes := loadFixtureSandboxes(t, "sandbox_list.json")
+	sb := loadFixtureSandbox(t, "sandbox_get.json")
+	providers := loadFixtureProviders(t, "provider_list.json")
+	providerSingle := loadFixtureProvider(t, "provider_get.json")
+	sbName, sbProviders := loadFixtureSandboxProviders(t, "sandbox_provider_list.json")
+
+	cases := []goldenCase{
+		{
+			Name: "upstream_sandbox_list_table",
+			Args: []string{"sandbox", "list"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(sandboxes, nil)
+			},
+			GoldenFile: "upstream_sandbox_list.table",
+		},
+		{
+			Name: "upstream_sandbox_list_json",
+			Args: []string{"sandbox", "list", "-o", "json"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(sandboxes, nil)
+			},
+			GoldenFile: "upstream_sandbox_list.json",
+		},
+		{
+			Name: "upstream_sandbox_list_yaml",
+			Args: []string{"sandbox", "list", "-o", "yaml"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(sandboxes, nil)
+			},
+			GoldenFile: "upstream_sandbox_list.yaml",
+		},
+		{
+			Name: "upstream_sandbox_get_table",
+			Args: []string{"sandbox", "get", "dev-workspace"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().GetSandbox(gomock.Any(), "default", "dev-workspace").Return(sb, nil)
+			},
+			GoldenFile: "upstream_sandbox_get.table",
+		},
+		{
+			Name: "upstream_sandbox_get_json",
+			Args: []string{"sandbox", "get", "dev-workspace", "-o", "json"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().GetSandbox(gomock.Any(), "default", "dev-workspace").Return(sb, nil)
+			},
+			GoldenFile: "upstream_sandbox_get.json",
+		},
+		{
+			Name: "upstream_provider_list_table",
+			Args: []string{"provider", "list"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListProviders(gomock.Any(), "default", gomock.Any()).Return(providers, nil)
+			},
+			GoldenFile: "upstream_provider_list.table",
+		},
+		{
+			Name: "upstream_provider_list_json",
+			Args: []string{"provider", "list", "-o", "json"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListProviders(gomock.Any(), "default", gomock.Any()).Return(providers, nil)
+			},
+			GoldenFile: "upstream_provider_list.json",
+		},
+		{
+			Name: "upstream_provider_list_yaml",
+			Args: []string{"provider", "list", "-o", "yaml"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListProviders(gomock.Any(), "default", gomock.Any()).Return(providers, nil)
+			},
+			GoldenFile: "upstream_provider_list.yaml",
+		},
+		{
+			Name: "upstream_provider_get_table",
+			Args: []string{"provider", "get", "my-openai"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().GetProvider(gomock.Any(), "default", "my-openai").Return(providerSingle, nil)
+			},
+			GoldenFile: "upstream_provider_get.table",
+		},
+		{
+			Name: "upstream_sandbox_provider_list_table",
+			Args: []string{"sandbox", "provider", "list", sbName},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListSandboxProviders(gomock.Any(), "default", sbName).Return(sbProviders, nil)
+			},
+			GoldenFile: "upstream_sandbox_provider_list.table",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			runGolden(t, tc)
+		})
+	}
+}
+
+// TestGolden_FixturesAreReproducible guards against fixture drift.
 func TestGolden_FixturesAreReproducible(t *testing.T) {
 	a, err := json.Marshal(loadFixtureSandboxes(t, "sandbox_list.json"))
 	if err != nil {
@@ -390,13 +522,16 @@ func TestGolden_FixturesAreReproducible(t *testing.T) {
 	}
 }
 
+// TestGolden_UpdateFlagIsOff guards against accidentally committing with
+// -update-golden enabled.
 func TestGolden_UpdateFlagIsOff(t *testing.T) {
 	if *updateGolden {
 		t.Fatal("-update-golden must not be set in committed test runs; use it locally only")
 	}
 }
 
-// goldenFiles returns all golden files, excluding the fixtures/ subdirectory.
+// goldenFiles returns all .table/.json/.yaml/.md golden files, excluding
+// the fixtures/ subdirectory.
 func goldenFiles(t *testing.T) []string {
 	t.Helper()
 	var files []string
@@ -418,18 +553,30 @@ func goldenFiles(t *testing.T) []string {
 	return files
 }
 
+// TestGolden_NoOrphanedFiles ensures every golden file has a corresponding test.
 func TestGolden_NoOrphanedFiles(t *testing.T) {
 	registered := map[string]bool{
-		"testdata/golden/sandbox_list.table":          true,
-		"testdata/golden/sandbox_list.json":           true,
-		"testdata/golden/sandbox_list.yaml":           true,
-		"testdata/golden/sandbox_get.table":           true,
-		"testdata/golden/sandbox_get.json":            true,
-		"testdata/golden/provider_list.table":         true,
-		"testdata/golden/provider_get.table":          true,
-		"testdata/golden/provider_get.json":           true,
-		"testdata/golden/sandbox_provider_list.table": true,
-		"testdata/golden/whoami.table":                true,
+		"testdata/golden/sandbox_list.table":                   true,
+		"testdata/golden/sandbox_list.json":                    true,
+		"testdata/golden/sandbox_list.yaml":                    true,
+		"testdata/golden/sandbox_get.table":                    true,
+		"testdata/golden/sandbox_get.json":                     true,
+		"testdata/golden/provider_list.table":                  true,
+		"testdata/golden/provider_get.table":                   true,
+		"testdata/golden/provider_get.json":                    true,
+		"testdata/golden/sandbox_provider_list.table":          true,
+		"testdata/golden/whoami.table":                         true,
+		"testdata/golden/upstream_sandbox_list.table":          true,
+		"testdata/golden/upstream_sandbox_list.json":           true,
+		"testdata/golden/upstream_sandbox_list.yaml":           true,
+		"testdata/golden/upstream_sandbox_get.table":           true,
+		"testdata/golden/upstream_sandbox_get.json":            true,
+		"testdata/golden/upstream_provider_list.table":         true,
+		"testdata/golden/upstream_provider_list.json":          true,
+		"testdata/golden/upstream_provider_list.yaml":          true,
+		"testdata/golden/upstream_provider_get.table":          true,
+		"testdata/golden/upstream_sandbox_provider_list.table": true,
+		"testdata/golden/PROVENANCE.md":                        true,
 	}
 	for _, f := range goldenFiles(t) {
 		if !registered[f] {
@@ -438,11 +585,12 @@ func TestGolden_NoOrphanedFiles(t *testing.T) {
 	}
 }
 
+// TestGolden_AllFormatsMatchExtension ensures golden file extensions are consistent.
 func TestGolden_AllFormatsMatchExtension(t *testing.T) {
 	for _, f := range goldenFiles(t) {
 		ext := filepath.Ext(f)
 		switch ext {
-		case ".table", ".json", ".yaml":
+		case ".table", ".json", ".yaml", ".md":
 			// ok
 		default:
 			t.Errorf("unexpected golden file extension %q in %s", ext, f)

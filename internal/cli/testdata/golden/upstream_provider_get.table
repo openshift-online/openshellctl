@@ -1,0 +1,8 @@
+Provider:
+
+  Id: prov-001
+  Name: my-openai
+  Type: openai
+  Resource version: 5
+  Credential keys: api_key
+  Config keys: model
