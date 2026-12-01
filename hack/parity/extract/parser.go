@@ -5,6 +5,23 @@ import (
 	"strings"
 )
 
+// normaliseEnumDefault converts a Rust enum path like OutputFormat::Table to a
+// CLI-style default like "table". If the value contains "::", the last segment
+// is taken and converted from PascalCase to kebab-case. Plain values are
+// returned unchanged.
+func normaliseEnumDefault(s string) string {
+	if s == "" {
+		return s
+	}
+	if idx := strings.LastIndex(s, "::"); idx >= 0 {
+		s = s[idx+2:]
+	}
+	if s == strings.ToLower(s) {
+		return s
+	}
+	return camelToKebab(s)
+}
+
 // snakeToKebab converts a Rust snake_case identifier to a CLI kebab-case flag name.
 func snakeToKebab(s string) string {
 	return strings.ReplaceAll(s, "_", "-")
@@ -729,7 +746,7 @@ func fieldToFlag(f parsedField) Flag {
 	if defVal := extractAttrStringValue(attrs, "default_value"); defVal != "" {
 		flag.Default = defVal
 	} else if defVal := extractAttrValue(attrs, "default_value_t"); defVal != "" {
-		flag.Default = defVal
+		flag.Default = normaliseEnumDefault(defVal)
 	}
 
 	// Conflicts

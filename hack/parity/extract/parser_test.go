@@ -543,3 +543,23 @@ func TestExtractTupleType(t *testing.T) {
 		}
 	}
 }
+
+func TestNormaliseEnumDefault(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"OutputFormat::Table", "table"},
+		{"ColorChoice::Auto", "auto"},
+		{"RestartPolicy::Never", "never"},
+		{"table", "table"},
+		{"", ""},
+		{"Some::Deep::Path", "path"},
+		{"PascalCase", "pascal-case"},
+	}
+	for _, tt := range tests {
+		got := normaliseEnumDefault(tt.in)
+		if got != tt.want {
+			t.Errorf("normaliseEnumDefault(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}

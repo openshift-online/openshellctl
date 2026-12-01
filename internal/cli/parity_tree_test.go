@@ -573,6 +573,26 @@ func TestStaleFlagGapReason_Unit(t *testing.T) {
 	}
 }
 
+func TestDefaultsEquivalent(t *testing.T) {
+	tests := []struct {
+		upstream, cobra string
+		want            bool
+	}{
+		{"table", "table", true},
+		{"all", "[all]", true},
+		{"all", "[all,none]", false},
+		{"table", "", false},
+		{"x", "[x]", true},
+		{"", "", true},
+	}
+	for _, tt := range tests {
+		got := defaultsEquivalent(tt.upstream, tt.cobra)
+		if got != tt.want {
+			t.Errorf("defaultsEquivalent(%q, %q) = %v, want %v", tt.upstream, tt.cobra, got, tt.want)
+		}
+	}
+}
+
 // TestParityTree_NoStaleKnownFlagGaps ensures every knownFlagGaps entry is
 // still a real gap. Flags that have been implemented, removed upstream, or
 // whose command is no longer classified as implemented must be cleaned up.
@@ -835,8 +855,33 @@ func TestParityTree_ImplementedFlagRequires(t *testing.T) {
 	t.Logf("Requires parity: %d upstream flags have requires declarations on implemented commands", total)
 }
 
+// knownDefaultGaps lists upstream default-value mismatches that are not yet
+// fixed, keyed by "command/flag" → card ID. Unknown mismatches fail the test.
+//
+//nolint:gochecknoglobals // test classification data
+var knownDefaultGaps = map[string]string{
+	"sandbox/create/output": "MCS-1629",
+}
+
+// defaultsEquivalent returns true if the upstream and cobra defaults are
+// semantically equal. It handles the case where a cobra slice flag default
+// is "[x]" and the upstream default is "x".
+func defaultsEquivalent(upstream, cobra string) bool {
+	if upstream == cobra {
+		return true
+	}
+	if len(cobra) >= 3 && cobra[0] == '[' && cobra[len(cobra)-1] == ']' {
+		inner := cobra[1 : len(cobra)-1]
+		if inner == upstream {
+			return true
+		}
+	}
+	return false
+}
+
 // TestParityTree_ImplementedFlagDefaults checks that upstream default values
-// match cobra defaults on implemented commands.
+// match cobra defaults on implemented commands. Mismatches not in the
+// allow-list fail the test.
 func TestParityTree_ImplementedFlagDefaults(t *testing.T) {
 	tree := loadUpstreamTree(t)
 	viper.Reset()
@@ -851,7 +896,7 @@ func TestParityTree_ImplementedFlagDefaults(t *testing.T) {
 		}
 	}
 
-	var matched, mismatched int
+	var matched, known, unknown int
 	for path, class := range upstreamCommandClassifications {
 		if class.Status != "implemented" {
 			continue
@@ -872,13 +917,19 @@ func TestParityTree_ImplementedFlagDefaults(t *testing.T) {
 			if f == nil {
 				continue
 			}
-			if f.DefValue == uf.Default {
+			if defaultsEquivalent(uf.Default, f.DefValue) {
 				matched++
+				continue
+			}
+			key := path + "/" + uf.Long
+			if cardID, ok := knownDefaultGaps[key]; ok {
+				t.Logf("command %q flag --%s: upstream default %q, cobra default %q (tracked by %s)", path, uf.Long, uf.Default, f.DefValue, cardID)
+				known++
 			} else {
-				t.Logf("command %q flag --%s: upstream default %q, cobra default %q", path, uf.Long, uf.Default, f.DefValue)
-				mismatched++
+				t.Errorf("command %q flag --%s: upstream default %q, cobra default %q — add to knownDefaultGaps or fix it", path, uf.Long, uf.Default, f.DefValue)
+				unknown++
 			}
 		}
 	}
-	t.Logf("Default parity: %d match, %d mismatch", matched, mismatched)
+	t.Logf("Default parity: %d match, %d known gaps, %d unknown gaps", matched, known, unknown)
 }

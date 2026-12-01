@@ -37,7 +37,7 @@
       "name": "color",
       "long": "color",
       "type": "ColorChoice",
-      "default": "ColorChoice::Auto",
+      "default": "auto",
       "env": "OPENSHELL_COLOR",
       "value_enum": true
     },
@@ -282,7 +282,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "conflicts_with": [
                 "editor",
                 "no_keep",
@@ -319,7 +319,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -371,7 +371,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "conflicts_with": [
                 "ids",
                 "names"
@@ -655,7 +655,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Table",
+                  "default": "table",
                   "value_enum": true
                 }
               ]
@@ -695,7 +695,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Table",
+                  "default": "table",
                   "value_enum": true
                 }
               ]
@@ -735,7 +735,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Table",
+                  "default": "table",
                   "value_enum": true
                 }
               ]
@@ -780,7 +780,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Table",
+                  "default": "table",
                   "value_enum": true
                 }
               ]
@@ -870,7 +870,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Table",
+                  "default": "table",
                   "value_enum": true
                 }
               ]
@@ -895,7 +895,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Table",
+                  "default": "table",
                   "value_enum": true
                 }
               ]
@@ -938,7 +938,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Table",
+                  "default": "table",
                   "conflicts_with": [
                     "names"
                   ],
@@ -1037,7 +1037,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -1153,7 +1153,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -1424,7 +1424,7 @@
               "long": "output",
               "short": "o",
               "type": "PolicyGetOutput",
-              "default": "PolicyGetOutput::Table",
+              "default": "table",
               "value_enum": true
             },
             {
@@ -1469,7 +1469,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -2039,7 +2039,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "conflicts_with": [
                 "names"
               ],
@@ -2065,7 +2065,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             },
             {
@@ -2103,7 +2103,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Table",
+                  "default": "table",
                   "value_enum": true
                 },
                 {
@@ -2133,7 +2133,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Table",
+                  "default": "table",
                   "value_enum": true
                 },
                 {
@@ -2163,7 +2163,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Yaml",
+                  "default": "yaml",
                   "value_enum": true
                 },
                 {
@@ -2377,7 +2377,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -2425,7 +2425,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             },
             {
@@ -2454,7 +2454,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             },
             {
@@ -2483,7 +2483,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Yaml",
+              "default": "yaml",
               "value_enum": true
             },
             {
@@ -2660,7 +2660,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -2684,7 +2684,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -2718,7 +2718,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -2823,7 +2823,7 @@
                   "long": "output",
                   "short": "o",
                   "type": "OutputFormat",
-                  "default": "OutputFormat::Table",
+                  "default": "table",
                   "value_enum": true
                 }
               ]
@@ -2883,7 +2883,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -2927,7 +2927,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -2951,7 +2951,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -2985,7 +2985,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -3155,7 +3155,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -3173,7 +3173,7 @@
               "long": "output",
               "short": "o",
               "type": "OutputFormat",
-              "default": "OutputFormat::Table",
+              "default": "table",
               "value_enum": true
             }
           ]
@@ -3192,7 +3192,7 @@
           "long": "output",
           "short": "o",
           "type": "OutputFormat",
-          "default": "OutputFormat::Table",
+          "default": "table",
           "value_enum": true
         }
       ]
@@ -3209,7 +3209,7 @@
           "long": "output",
           "short": "o",
           "type": "OutputFormat",
-          "default": "OutputFormat::Table",
+          "default": "table",
           "value_enum": true
         }
       ]
