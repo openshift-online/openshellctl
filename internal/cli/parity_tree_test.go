@@ -60,7 +60,7 @@ type commandClassification struct {
 // to its implementation status in openshellctl. Every upstream leaf command must
 // appear here — the test fails on unclassified entries.
 //
-//nolint:gochecknoglobals // test classification data
+
 var upstreamCommandClassifications = map[string]commandClassification{
 	// Sandbox commands
 	"sandbox/create":     {Status: "implemented"},
@@ -190,8 +190,9 @@ var upstreamCommandClassifications = map[string]commandClassification{
 	"whoami":       {Status: "implemented"},
 	"doctor/check": {Status: "unimplemented", CardID: "MCS-1712"},
 	"completions":  {Status: "unimplemented", CardID: "MCS-1713"},
-	// Excluded commands
-	"term":      {Status: "excluded", DecisionID: "D2"},
+	// Excluded
+	"term": {Status: "excluded", DecisionID: "D2"},
+	// Unimplemented top-level
 	"ssh-proxy": {Status: "unimplemented", CardID: "MCS-1626"},
 }
 
@@ -386,7 +387,7 @@ func findUpstreamLeaf(cmds []upstreamTreeCmd, target string) *upstreamTreeCmd {
 // openshellctl commands, keyed by command path → flag long name → card ID.
 // When a gap is closed, remove its entry; unknown gaps fail the test.
 //
-//nolint:gochecknoglobals // test classification data
+
 var knownFlagGaps = map[string]map[string]string{
 	"sandbox/list": {
 		"page-size":  "MCS-1631",
@@ -742,7 +743,7 @@ func TestParityTree_Summary(t *testing.T) {
 // knownPositionalGaps lists implemented commands whose upstream positional
 // args are not yet validated by cobra, keyed by command path → card ID.
 //
-//nolint:gochecknoglobals // test classification data
+
 var knownPositionalGaps = map[string]string{
 	"sandbox/exec":   "MCS-1628",
 	"sandbox/delete": "MCS-1629",
@@ -790,7 +791,7 @@ func TestParityTree_ImplementedCommandPositionals(t *testing.T) {
 // knownShortFlagGaps lists upstream short-flag mismatches that are not yet
 // fixed, keyed by "command/flag" → card ID. Unknown mismatches fail the test.
 //
-//nolint:gochecknoglobals // test classification data
+
 var knownShortFlagGaps = map[string]string{}
 
 // TestParityTree_ImplementedFlagShorts checks that upstream short flags (-x)
@@ -852,7 +853,7 @@ func TestParityTree_ImplementedFlagShorts(t *testing.T) {
 // yet enforced via cobra flag-group annotations. Keyed by "command/flag" →
 // card ID. A new upstream declaration not in this list fails the test.
 //
-//nolint:gochecknoglobals // test classification data
+
 var knownConflictGaps = map[string]string{
 	"sandbox/delete/all":                  "MCS-1629",
 	"sandbox/create/template":             "MCS-1629",
@@ -887,14 +888,14 @@ var knownConflictGaps = map[string]string{
 // enforced by hand-written RunE validation (not cobra annotations). Keyed
 // by "command/flag" → test function name that proves the enforcement.
 //
-//nolint:gochecknoglobals // test classification data
+
 var enforcedConflicts = map[string]string{}
 
 // enforcedRequires lists upstream requires declarations that are enforced
 // by hand-written RunE validation (not cobra annotations). Keyed by
 // "command/flag" → test function name that proves the enforcement.
 //
-//nolint:gochecknoglobals // test classification data
+
 var enforcedRequires = map[string]string{}
 
 // classifyUpstreamDeclaration decides whether a single upstream
@@ -1171,7 +1172,7 @@ func TestParityTree_ImplementedFlagConflicts(t *testing.T) {
 // enforced via cobra flag-group annotations. Keyed by "command/flag" → card
 // ID. A new upstream declaration not in this list fails the test.
 //
-//nolint:gochecknoglobals // test classification data
+
 var knownRequiresGaps = map[string]string{
 	"gateway/add/oidc-client-id":               "MCS-1715",
 	"gateway/add/oidc-audience":                "MCS-1715",
@@ -1228,7 +1229,7 @@ func TestParityTree_ImplementedFlagRequires(t *testing.T) {
 // knownDefaultGaps lists upstream default-value mismatches that are not yet
 // fixed, keyed by "command/flag" → card ID. Unknown mismatches fail the test.
 //
-//nolint:gochecknoglobals // test classification data
+
 var knownDefaultGaps = map[string]string{
 	"sandbox/create/output": "MCS-1629",
 }
@@ -1236,12 +1237,12 @@ var knownDefaultGaps = map[string]string{
 // defaultsEquivalent returns true if the upstream and cobra defaults are
 // semantically equal. It handles the case where a cobra slice flag default
 // is "[x]" and the upstream default is "x".
-func defaultsEquivalent(upstream, cobra string) bool {
-	if upstream == cobra {
+func defaultsEquivalent(upstream, cobraDefault string) bool {
+	if upstream == cobraDefault {
 		return true
 	}
-	if len(cobra) >= 3 && cobra[0] == '[' && cobra[len(cobra)-1] == ']' {
-		inner := cobra[1 : len(cobra)-1]
+	if len(cobraDefault) >= 3 && cobraDefault[0] == '[' && cobraDefault[len(cobraDefault)-1] == ']' {
+		inner := cobraDefault[1 : len(cobraDefault)-1]
 		if inner == upstream {
 			return true
 		}
