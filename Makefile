@@ -178,17 +178,7 @@ verify-checksum-template: ## Verify .goreleaser.yaml checksum template matches s
 
 .PHONY: verify-parity
 verify-parity: ## Verify extracted upstream CLI JSON is up to date
-	@echo "Checking upstream CLI JSON is current..."
-	@pin_tag=$$(awk 'NR==1{print $$1}' hack/openshell-pin) && \
-	tmpfile=$$(mktemp) && trap 'rm -f "$$tmpfile"' EXIT && \
-	if ! go run ./hack/parity/extract/ --tag "$$pin_tag" "hack/parity/extract/testdata/main_$${pin_tag}.rs" > "$$tmpfile" 2>&1; then \
-		echo "verify-parity: extractor failed — go run ./hack/parity/extract/ exited non-zero" >&2; \
-		cat "$$tmpfile" >&2; \
-		exit 1; \
-	fi && \
-	diff -q "hack/parity/upstream_cli_$${pin_tag}.json" "$$tmpfile" || \
-	(echo "hack/parity/upstream_cli_$${pin_tag}.json is stale — regenerate with: go run ./hack/parity/extract/ --tag $$pin_tag hack/parity/extract/testdata/main_$${pin_tag}.rs > hack/parity/upstream_cli_$${pin_tag}.json" && exit 1)
-	@echo "verify-parity: OK"
+	./hack/verify-parity.sh
 
 .PHONY: test-vuln
 test-vuln: ## Check for known vulnerabilities in dependencies
