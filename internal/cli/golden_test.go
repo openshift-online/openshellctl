@@ -220,13 +220,28 @@ func fixtureProviderToType(fp *fixtureProvider) *types.Provider {
 // the fix. The test allows the mismatch only while the gap persists and fails
 // when it no longer differs (so the entry can be removed).
 var knownGoldenGaps = map[string]string{
-	"upstream_sandbox_list.json":  "MCS-1631",
-	"upstream_sandbox_list.yaml":  "MCS-1631",
-	"upstream_sandbox_get.table":  "MCS-1625",
-	"upstream_sandbox_get.json":   "MCS-1625",
+	// sandbox list: JSON/YAML key set and ordering differ (Go map vs insertion-order).
+	"upstream_sandbox_list.json": "MCS-1631",
+	"upstream_sandbox_list.yaml": "MCS-1631",
+
+	// sandbox get table: missing restart_policy, exit_code, restart_count,
+	// next_restart, main_process_instance (needs SDK field), policy_source
+	// (needs GetSandboxConfig RPC).
+	"upstream_sandbox_get.table": "MCS-1631",
+
+	// sandbox get json: missing 19 keys from sandbox_to_json +
+	// sandbox_detail_to_json; policy_source/revision/policy need
+	// GetSandboxConfig RPC not yet wired.
+	"upstream_sandbox_get.json": "MCS-1631",
+
+	// provider list: JSON/YAML key set and ordering differ.
 	"upstream_provider_list.json": "MCS-1631",
 	"upstream_provider_list.yaml": "MCS-1631",
-	"upstream_provider_get.table": "MCS-1625",
+
+	// provider get table: layout differs (upstream uses "Provider:\n\n  Id:"
+	// block; openshellctl uses "Name:      ..." flat layout) and upstream
+	// omits credential/config values, showing only key names.
+	"upstream_provider_get.table": "MCS-1631",
 }
 
 // --- Golden test driver ---
