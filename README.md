@@ -1016,7 +1016,8 @@ See [`docs/troubleshooting.md`](docs/troubleshooting.md) for the common onboardi
 
 ## Differences from the upstream Rust CLI
 
-openshellctl is a compatible reimplementation with these intentional differences:
+openshellctl is a compatible reimplementation with these intentional differences.
+The `term` command is excluded (decision D2). See [`docs/deliberate-differences.md`](docs/deliberate-differences.md) for the full parity decisions record (D1-D8).
 
 - **Sandboxes as code**: `-f` manifests (`kind: Sandbox`), `${KEY}` template parameters with `-p`/`--param-file`, and `http(s)://` manifest URLs are openshellctl-only — the upstream CLI takes everything as flags. See [Manifest format](#manifest-format).
 - **Vault-sourced auth config**: `--vault-kv-mount`/`--vault-kv-path`/`--vault-field-prefix` fill gateway and OIDC settings from a Vault KV v2 secret. See ["4. Vault-sourced config"](#4-vault-sourced-config).
@@ -1028,7 +1029,7 @@ openshellctl is a compatible reimplementation with these intentional differences
 - **Gitignore filtering**: uses compiled `.gitignore` rules instead of shelling out to `git ls-files`. Tracked-but-ignored files are excluded (matching untracked behaviour) rather than re-included.
 - **`gateway add` registers OIDC gateways only**: no mTLS or non-OIDC ("edge") gateway registration. When a client secret is absent and `OPENSHELL_NO_BROWSER` is set, `gateway add` registers the gateway and prints a hint instead of opening a browser (upstream always opens one). See [`docs/gateway.md`](docs/gateway.md).
 - **Endpoint matching tolerates formatting differences**: upstream only trims a trailing slash. openshellctl also ignores scheme/host case and an explicit default port (`:443`/`:80`), so `https://host:443` (as `gateway add` writes it) still matches `https://host/` (as an exported env var commonly reads). A different port, or a different path/query/fragment, is still a different gateway. See [`docs/gateway.md`](docs/gateway.md).
-- **`openshellctl update` (self-update)**: downloads, verifies (SHA-256), and atomically replaces the running binary. The upstream Rust CLI has no equivalent (checked at v0.1.5). See [Updating](#updating).
+- **`openshellctl update` (self-update)**: downloads, verifies (SHA-256), and atomically replaces the running binary. The upstream Rust CLI has no equivalent (checked at v0.1.10). See [Updating](#updating).
 - **`--gateway-insecure` prints a stderr warning on every use**: upstream's Rust CLI applies the flag silently. openshellctl emits a fixed warning covering gateway connections and OIDC token exchange; bearer tokens and client secrets may be sent to an impersonated server, not just the gateway gRPC dial. OIDC configuration probes (`/auth/oidc-config`) use a clean transport and always verify TLS independently. The self-update and notice check client also capture a clean transport at init time and always verify TLS. `OPENSHELL_*` environment variables are trusted input; a poisoned `.envrc`/CI env can enable this.
 
 ## License

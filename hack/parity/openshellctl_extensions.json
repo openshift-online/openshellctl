@@ -11,7 +11,7 @@
   ],
   "commands": {
     "update": {
-      "note": "openshellctl-only; upstream openshell Rust CLI has no self-update command (checked crates/openshell-cli/src/main.rs at v0.1.5). Ticket: 0005.",
+      "note": "openshellctl-only; upstream openshell Rust CLI has no self-update command (checked crates/openshell-cli/src/main.rs at v0.1.10). Ticket: 0005.",
       "flags": [
         {"long": "version", "type": "string", "note": "release tag to install (accepts vX.Y.Z or X.Y.Z)"},
         {"long": "prerelease", "type": "bool", "note": "allow pre-release selection"},

@@ -1,8 +1,14 @@
 # Golden-output capture runbook
 
+The committed golden files (`internal/cli/testdata/golden/`) are generated
+from openshellctl's own output and serve as regression guards — they catch
+unintended output changes but do not verify upstream parity. Upstream-capture-based
+golden tests require running the Rust CLI against a live gateway and are
+tracked separately.
+
 This runbook describes how to capture upstream CLI output at a specific tag
-for use as golden-test reference fixtures. The capture is human-gated — it
-requires a running integration gateway.
+for use as golden-test reference fixtures once upstream captures are available.
+The capture is human-gated — it requires a running integration gateway.
 
 ## Prerequisites
 
@@ -35,9 +41,8 @@ openshell $GW sandbox list -o yaml      > sandbox_list.yaml
 openshell $GW sandbox get <name>        > sandbox_get.table
 openshell $GW sandbox get <name> -o json > sandbox_get.json
 
-# provider list
+# provider list (table only — no JSON golden test exists)
 openshell $GW provider list             > provider_list.table
-openshell $GW provider list -o json     > provider_list.json
 ```
 
 ### 3. Extract proto response fixtures
