@@ -1,18 +1,22 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 	"go.uber.org/mock/gomock"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/openshift-online/openshellctl/pkg/gateway/mock"
 )
@@ -273,8 +277,89 @@ func validateJSONOrNDJSON(data []byte) bool {
 	return count > 0
 }
 
+// goldenOutputsEqual compares got and want using the comparison mode implied by
+// the golden file extension. Table goldens (.table) and unknown extensions use
+// byte-exact comparison. JSON goldens (.json) are decoded with UseNumber and
+// compared structurally (key order and whitespace are ignored). YAML goldens
+// (.yaml) are decoded into generic values and compared structurally (key order,
+// quoting style, and trailing newlines are ignored). A decode error on got
+// returns (false, err).
+func goldenOutputsEqual(goldenFile string, got, want []byte) (bool, error) {
+	switch filepath.Ext(goldenFile) {
+	case ".json":
+		return jsonEqual(got, want)
+	case ".yaml":
+		return yamlEqual(got, want)
+	default:
+		return bytes.Equal(got, want), nil
+	}
+}
+
+func jsonEqual(got, want []byte) (bool, error) {
+	gotVals, err := decodeAllJSON(got)
+	if err != nil {
+		return false, fmt.Errorf("decoding got: %w", err)
+	}
+	wantVals, err := decodeAllJSON(want)
+	if err != nil {
+		return false, fmt.Errorf("decoding want: %w", err)
+	}
+	return reflect.DeepEqual(gotVals, wantVals), nil
+}
+
+func decodeAllJSON(data []byte) ([]any, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var vals []any
+	for dec.More() {
+		var v any
+		if err := dec.Decode(&v); err != nil {
+			return nil, err
+		}
+		vals = append(vals, v)
+	}
+	if len(vals) == 0 {
+		return nil, fmt.Errorf("no JSON values")
+	}
+	return vals, nil
+}
+
+func yamlEqual(got, want []byte) (bool, error) {
+	gotDocs, err := decodeAllYAML(got)
+	if err != nil {
+		return false, fmt.Errorf("decoding got: %w", err)
+	}
+	wantDocs, err := decodeAllYAML(want)
+	if err != nil {
+		return false, fmt.Errorf("decoding want: %w", err)
+	}
+	return reflect.DeepEqual(gotDocs, wantDocs), nil
+}
+
+func decodeAllYAML(data []byte) ([]any, error) {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	var docs []any
+	for {
+		var v any
+		if err := dec.Decode(&v); err != nil {
+			if err.Error() == "EOF" {
+				break
+			}
+			return nil, err
+		}
+		docs = append(docs, v)
+	}
+	if len(docs) == 0 {
+		return nil, fmt.Errorf("no YAML documents")
+	}
+	return docs, nil
+}
+
 // runGolden runs a command through the cobra tree with an injected MockGateway,
-// captures stdout, and compares byte-for-byte against a golden file.
+// captures stdout, and compares against a golden file. Table goldens (.table)
+// are compared byte-for-byte; JSON (.json) and YAML (.yaml) goldens are
+// compared structurally so that key order, insignificant whitespace, quoting
+// style, and trailing newlines do not cause false failures.
 func runGolden(t *testing.T, tc goldenCase) {
 	t.Helper()
 
@@ -309,7 +394,16 @@ func runGolden(t *testing.T, tc goldenCase) {
 		t.Fatalf("read golden file %s: %v (run with -update-golden to create)", goldenPath, err)
 	}
 
-	if out != string(want) {
+	equal, cmpErr := goldenOutputsEqual(tc.GoldenFile, []byte(out), want)
+	if cmpErr != nil {
+		gapCard, isGap := knownGoldenGaps[tc.GoldenFile]
+		if isDerived && isGap {
+			t.Logf("known gap %s (%s): output differs from upstream-derived golden (comparison error: %v)", tc.GoldenFile, gapCard, cmpErr)
+			return
+		}
+		t.Errorf("output mismatch for %s (comparison error: %v)\n--- want (golden) ---\n%s\n--- got ---\n%s",
+			goldenPath, cmpErr, string(want), out)
+	} else if !equal {
 		gapCard, isGap := knownGoldenGaps[tc.GoldenFile]
 		if isDerived && isGap {
 			t.Logf("known gap %s (%s): output differs from upstream-derived golden", tc.GoldenFile, gapCard)

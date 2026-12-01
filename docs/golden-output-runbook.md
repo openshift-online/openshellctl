@@ -20,6 +20,10 @@ openshellctl output diverges from a derived golden, either fix the
 rendering code or add an entry to `knownGoldenGaps` keyed by the Jira
 card that tracks the fix.
 
+## Comparison rule
+
+Table goldens (.table) are compared byte-exact; JSON (.json) and YAML (.yaml) goldens are compared structurally, so mapping key order, insignificant whitespace, quoting style, and a trailing newline are not asserted.
+
 ## Fixture files
 
 Test data lives in `testdata/golden/fixtures/*.json`. Each fixture is

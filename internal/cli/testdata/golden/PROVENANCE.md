@@ -20,6 +20,10 @@ rendering source, not by running the binary.
 | upstream_provider_get.table | commands/provider.rs | 1346-1416 | provider_get.json | None |
 | upstream_sandbox_provider_list.table | commands/provider.rs | 314-368 | sandbox_provider_list.json | None |
 
+## Comparison rule
+
+Table goldens (.table) are compared byte-exact; JSON (.json) and YAML (.yaml) goldens are compared structurally, so mapping key order, insignificant whitespace, quoting style, and a trailing newline are not asserted.
+
 ## Key ordering evidence
 
 serde_json depends on `indexmap` in Cargo.lock, confirming the
