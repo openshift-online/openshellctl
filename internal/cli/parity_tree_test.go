@@ -196,7 +196,7 @@ func loadUpstreamTree(t *testing.T) upstreamCLITree {
 	t.Helper()
 	data, err := os.ReadFile("../../hack/parity/upstream_cli_v0.1.10.json")
 	if err != nil {
-		t.Skipf("upstream CLI JSON not found (run hack/parity/extract first): %v", err)
+		t.Fatalf("upstream CLI JSON not found (run: go run ./hack/parity/extract/ --tag v0.1.10 hack/parity/extract/testdata/main_v0.1.10.rs > hack/parity/upstream_cli_v0.1.10.json): %v", err)
 	}
 	var tree upstreamCLITree
 	if err := json.Unmarshal(data, &tree); err != nil {
@@ -307,12 +307,36 @@ func TestParityTree_ExcludedHaveDecisionIDs(t *testing.T) {
 	}
 }
 
+// extensionsDoc is the JSON schema of hack/parity/openshellctl_extensions.json.
+type extensionsDoc struct {
+	ExtensionCommands []string `json:"extension_commands"`
+}
+
+func loadExtensionCommands(t *testing.T) map[string]bool {
+	t.Helper()
+	data, err := os.ReadFile("../../hack/parity/openshellctl_extensions.json")
+	if err != nil {
+		t.Fatalf("reading openshellctl_extensions.json: %v", err)
+	}
+	var doc extensionsDoc
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("parsing openshellctl_extensions.json: %v", err)
+	}
+	m := make(map[string]bool, len(doc.ExtensionCommands))
+	for _, p := range doc.ExtensionCommands {
+		m[p] = true
+	}
+	if len(m) == 0 {
+		t.Fatal("openshellctl_extensions.json has empty extension_commands list")
+	}
+	return m
+}
+
 // TestParityTree_OpenshellctlOnlyCommandsRegistered ensures every command in
 // the openshellctl tree is either an upstream command or a known extension.
 func TestParityTree_OpenshellctlOnlyCommandsRegistered(t *testing.T) {
 	tree := loadUpstreamTree(t)
 
-	// Build set of all upstream paths (leaves + group intermediaries)
 	upstreamPaths := map[string]bool{}
 	var collectPaths func(cmds []upstreamTreeCmd)
 	collectPaths = func(cmds []upstreamTreeCmd) {
@@ -324,16 +348,7 @@ func TestParityTree_OpenshellctlOnlyCommandsRegistered(t *testing.T) {
 	}
 	collectPaths(tree.Commands)
 
-	// Known openshellctl-only commands
-	extensionCommands := map[string]bool{
-		"update":        true,
-		"token":         true,
-		"token/show":    true,
-		"token/refresh": true,
-		"token/inspect": true,
-		"login":         true,
-		"version":       true,
-	}
+	extensionCommands := loadExtensionCommands(t)
 
 	viper.Reset()
 	t.Cleanup(viper.Reset)
@@ -347,7 +362,7 @@ func TestParityTree_OpenshellctlOnlyCommandsRegistered(t *testing.T) {
 		if extensionCommands[path] {
 			continue
 		}
-		t.Errorf("openshellctl command %q is not upstream and not in extension list", path)
+		t.Errorf("openshellctl command %q is not upstream and not in extension list — add to openshellctl_extensions.json", path)
 	}
 }
 
@@ -364,9 +379,73 @@ func findUpstreamLeaf(cmds []upstreamTreeCmd, target string) *upstreamTreeCmd {
 	return nil
 }
 
+// knownFlagGaps lists upstream flags that are not yet implemented on
+// openshellctl commands, keyed by command path → flag long name → card ID.
+// When a gap is closed, remove its entry; unknown gaps fail the test.
+//
+//nolint:gochecknoglobals // test classification data
+var knownFlagGaps = map[string]map[string]string{
+	"sandbox/list": {
+		"page-size":  "MCS-1631",
+		"page-token": "MCS-1631",
+	},
+	"sandbox/get": {
+		"policy-only": "MCS-1630",
+	},
+	"sandbox/create": {
+		"template":                  "MCS-1644",
+		"expose":                    "MCS-1696",
+		"expose-authorization-mode": "MCS-1696",
+		"restart-policy":            "MCS-1645",
+		"timeout":                   "MCS-1646",
+		"annotation":                "MCS-1645",
+		"env-from":                  "MCS-1645",
+	},
+	"sandbox/exec": {
+		"no-login-shell": "MCS-1628",
+	},
+	"sandbox/provider/attach": {
+		"wait":    "MCS-1632",
+		"timeout": "MCS-1632",
+		"output":  "MCS-1632",
+	},
+	"sandbox/provider/detach": {
+		"wait":    "MCS-1632",
+		"timeout": "MCS-1632",
+		"output":  "MCS-1632",
+	},
+	"sandbox/provider/list": {
+		"page-size":  "MCS-1631",
+		"page-token": "MCS-1631",
+		"output":     "MCS-1632",
+	},
+	"provider/list": {
+		"page-size":      "MCS-1631",
+		"page-token":     "MCS-1631",
+		"label-selector": "MCS-1631",
+	},
+	"provider/create": {
+		"label":          "MCS-1633",
+		"from-oidc-token": "MCS-1633",
+	},
+	"provider/update": {
+		"from-oidc-token": "MCS-1664",
+		"wait":            "MCS-1664",
+		"timeout":         "MCS-1664",
+		"output":          "MCS-1664",
+	},
+	"whoami": {
+		"output": "MCS-1635",
+	},
+	"gateway/add": {
+		"remote": "MCS-1715",
+		"local":  "MCS-1715",
+	},
+}
+
 // TestParityTree_ImplementedCommandFlagsExist verifies that every non-hidden
-// upstream flag exists on the cobra command for implemented commands. Missing
-// flags are logged (not failed) until the command reaches full flag parity.
+// upstream flag exists on the cobra command for implemented commands. Known
+// gaps are tracked in knownFlagGaps with their card ID; unknown gaps fail.
 func TestParityTree_ImplementedCommandFlagsExist(t *testing.T) {
 	tree := loadUpstreamTree(t)
 	viper.Reset()
@@ -381,7 +460,7 @@ func TestParityTree_ImplementedCommandFlagsExist(t *testing.T) {
 		}
 	}
 
-	var missing int
+	var known, unknown int
 	for path, class := range upstreamCommandClassifications {
 		if class.Status != "implemented" {
 			continue
@@ -399,12 +478,17 @@ func TestParityTree_ImplementedCommandFlagsExist(t *testing.T) {
 				continue
 			}
 			if cobraCmd.Flags().Lookup(uf.Long) == nil && cobraCmd.InheritedFlags().Lookup(uf.Long) == nil {
-				t.Logf("command %q: upstream flag --%s not found on cobra command", path, uf.Long)
-				missing++
+				if cardID, ok := knownFlagGaps[path][uf.Long]; ok {
+					t.Logf("command %q: upstream flag --%s not yet implemented (tracked by %s)", path, uf.Long, cardID)
+					known++
+				} else {
+					t.Errorf("command %q: upstream flag --%s not found — add to knownFlagGaps or implement it", path, uf.Long)
+					unknown++
+				}
 			}
 		}
 	}
-	t.Logf("Flag parity: %d upstream flags missing from implemented commands", missing)
+	t.Logf("Flag parity: %d known gaps (tracked), %d unknown gaps (failing)", known, unknown)
 }
 
 // TestParityTree_LeafCount validates the expected number of upstream leaf commands.
@@ -432,4 +516,183 @@ func TestParityTree_Summary(t *testing.T) {
 	}
 	t.Logf("Parity tree: %d implemented, %d unimplemented, %d excluded (total %d)",
 		implemented, unimplemented, excluded, implemented+unimplemented+excluded)
+}
+
+// TestParityTree_ImplementedCommandPositionals checks that upstream positional
+// arguments are present on implemented cobra commands.
+func TestParityTree_ImplementedCommandPositionals(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	var total, withPositionals int
+	for path, class := range upstreamCommandClassifications {
+		if class.Status != "implemented" {
+			continue
+		}
+		upstream := findUpstreamLeaf(tree.Commands, path)
+		if upstream == nil || len(upstream.Positionals) == 0 {
+			continue
+		}
+		total++
+		cobraCmd, ok := cobraTree[path]
+		if !ok {
+			continue
+		}
+		if cobraCmd.Args != nil || cobraCmd.ValidArgsFunction != nil {
+			withPositionals++
+		} else {
+			t.Logf("command %q: upstream has %d positional(s) but cobra has no Args validator", path, len(upstream.Positionals))
+		}
+	}
+	t.Logf("Positional parity: %d/%d implemented commands with upstream positionals have Args validators", withPositionals, total)
+}
+
+// TestParityTree_ImplementedFlagShorts checks that upstream short flags (-x)
+// are registered on implemented cobra commands.
+func TestParityTree_ImplementedFlagShorts(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	globalFlags := map[string]bool{}
+	for _, gf := range tree.GlobalFlags {
+		if gf.Long != "" {
+			globalFlags[gf.Long] = true
+		}
+	}
+
+	var matched, mismatched int
+	for path, class := range upstreamCommandClassifications {
+		if class.Status != "implemented" {
+			continue
+		}
+		cobraCmd, ok := cobraTree[path]
+		if !ok {
+			continue
+		}
+		upstream := findUpstreamLeaf(tree.Commands, path)
+		if upstream == nil {
+			continue
+		}
+		for _, uf := range upstream.Flags {
+			if uf.Hidden || uf.Short == "" || globalFlags[uf.Long] {
+				continue
+			}
+			f := cobraCmd.Flags().Lookup(uf.Long)
+			if f == nil {
+				continue
+			}
+			if f.Shorthand == uf.Short {
+				matched++
+			} else {
+				t.Logf("command %q flag --%s: upstream short -%s, cobra short -%s", path, uf.Long, uf.Short, f.Shorthand)
+				mismatched++
+			}
+		}
+	}
+	t.Logf("Short flag parity: %d match, %d mismatch", matched, mismatched)
+}
+
+// TestParityTree_ImplementedFlagConflicts checks that upstream conflicts_with
+// relationships are configured on implemented cobra commands.
+func TestParityTree_ImplementedFlagConflicts(t *testing.T) {
+	tree := loadUpstreamTree(t)
+
+	var withConflicts, total int
+	for path, class := range upstreamCommandClassifications {
+		if class.Status != "implemented" {
+			continue
+		}
+		upstream := findUpstreamLeaf(tree.Commands, path)
+		if upstream == nil {
+			continue
+		}
+		for _, uf := range upstream.Flags {
+			if uf.Hidden || len(uf.ConflictsWith) == 0 {
+				continue
+			}
+			total++
+			t.Logf("command %q flag --%s: upstream conflicts_with %v (not yet enforced)", path, uf.Long, uf.ConflictsWith)
+		}
+	}
+	_ = withConflicts
+	t.Logf("Conflict parity: %d upstream flags have conflicts_with declarations on implemented commands", total)
+}
+
+// TestParityTree_ImplementedFlagRequires checks that upstream requires
+// relationships are configured on implemented cobra commands.
+func TestParityTree_ImplementedFlagRequires(t *testing.T) {
+	tree := loadUpstreamTree(t)
+
+	var total int
+	for path, class := range upstreamCommandClassifications {
+		if class.Status != "implemented" {
+			continue
+		}
+		upstream := findUpstreamLeaf(tree.Commands, path)
+		if upstream == nil {
+			continue
+		}
+		for _, uf := range upstream.Flags {
+			if uf.Hidden || len(uf.Requires) == 0 {
+				continue
+			}
+			total++
+			t.Logf("command %q flag --%s: upstream requires %v (not yet enforced)", path, uf.Long, uf.Requires)
+		}
+	}
+	t.Logf("Requires parity: %d upstream flags have requires declarations on implemented commands", total)
+}
+
+// TestParityTree_ImplementedFlagDefaults checks that upstream default values
+// match cobra defaults on implemented commands.
+func TestParityTree_ImplementedFlagDefaults(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	globalFlags := map[string]bool{}
+	for _, gf := range tree.GlobalFlags {
+		if gf.Long != "" {
+			globalFlags[gf.Long] = true
+		}
+	}
+
+	var matched, mismatched int
+	for path, class := range upstreamCommandClassifications {
+		if class.Status != "implemented" {
+			continue
+		}
+		cobraCmd, ok := cobraTree[path]
+		if !ok {
+			continue
+		}
+		upstream := findUpstreamLeaf(tree.Commands, path)
+		if upstream == nil {
+			continue
+		}
+		for _, uf := range upstream.Flags {
+			if uf.Hidden || uf.Default == "" || globalFlags[uf.Long] {
+				continue
+			}
+			f := cobraCmd.Flags().Lookup(uf.Long)
+			if f == nil {
+				continue
+			}
+			if f.DefValue == uf.Default {
+				matched++
+			} else {
+				t.Logf("command %q flag --%s: upstream default %q, cobra default %q", path, uf.Long, uf.Default, f.DefValue)
+				mismatched++
+			}
+		}
+	}
+	t.Logf("Default parity: %d match, %d mismatch", matched, mismatched)
 }

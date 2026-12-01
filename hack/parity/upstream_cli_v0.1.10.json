@@ -1741,6 +1741,19 @@
           ],
           "name": "create",
           "aliases": null,
+          "arg_groups": [
+            {
+              "name": "cred_source",
+              "args": [
+                "from_existing",
+                "credentials",
+                "from_gcloud_adc",
+                "runtime_credentials",
+                "from_oidc_token"
+              ],
+              "multiple": true
+            }
+          ],
           "flags": [
             {
               "name": "name",
@@ -2168,6 +2181,17 @@
               ],
               "name": "import",
               "aliases": null,
+              "arg_groups": [
+                {
+                  "name": "source",
+                  "args": [
+                    "file",
+                    "from",
+                    "url"
+                  ],
+                  "required": true
+                }
+              ],
               "flags": [
                 {
                   "name": "file",
@@ -2228,6 +2252,17 @@
               ],
               "name": "lint",
               "aliases": null,
+              "arg_groups": [
+                {
+                  "name": "source",
+                  "args": [
+                    "file",
+                    "from",
+                    "url"
+                  ],
+                  "required": true
+                }
+              ],
               "flags": [
                 {
                   "name": "file",
@@ -2465,6 +2500,17 @@
           ],
           "name": "import",
           "aliases": null,
+          "arg_groups": [
+            {
+              "name": "source",
+              "args": [
+                "file",
+                "from",
+                "url"
+              ],
+              "required": true
+            }
+          ],
           "flags": [
             {
               "name": "file",
@@ -2523,6 +2569,17 @@
           ],
           "name": "lint",
           "aliases": null,
+          "arg_groups": [
+            {
+              "name": "source",
+              "args": [
+                "file",
+                "from",
+                "url"
+              ],
+              "required": true
+            }
+          ],
           "flags": [
             {
               "name": "file",

@@ -1,5 +1,14 @@
 {
-  "note": "openshellctl-only flags not present in the upstream openshell CLI at the pinned version. See hack/parity/sandbox_flags_v0.1.3.json for upstream flags. parity_test.go confirms every flag on an implemented subcommand (see implementedSubcommands in parity_test.go) appears in exactly one of the two files.",
+  "note": "openshellctl-only commands and flags not present in the upstream openshell CLI. The 'extension_commands' list enumerates command paths that exist only in openshellctl (no upstream equivalent). The 'subcommands' section lists extension flags on shared commands. parity_tree_test.go reads 'extension_commands' to validate the cobra tree.",
+  "extension_commands": [
+    "update",
+    "token",
+    "token/show",
+    "token/refresh",
+    "token/inspect",
+    "login",
+    "version"
+  ],
   "commands": {
     "update": {
       "note": "openshellctl-only; upstream openshell Rust CLI has no self-update command (checked crates/openshell-cli/src/main.rs at v0.1.5). Ticket: 0005.",
@@ -8,6 +17,24 @@
         {"long": "prerelease", "type": "bool", "note": "allow pre-release selection"},
         {"long": "check", "type": "bool", "note": "report only, do not download"}
       ]
+    },
+    "token": {
+      "note": "openshellctl-only; wraps gateway OIDC token operations."
+    },
+    "token/show": {
+      "note": "openshellctl-only; prints current access token."
+    },
+    "token/refresh": {
+      "note": "openshellctl-only; forces token refresh."
+    },
+    "token/inspect": {
+      "note": "openshellctl-only; decodes and displays token claims."
+    },
+    "login": {
+      "note": "openshellctl-only; alias/shortcut for gateway login."
+    },
+    "version": {
+      "note": "openshellctl-only; prints build version, commit, and pinned upstream tag."
     }
   },
   "persistent_flags": {
@@ -24,7 +51,8 @@
       {"long": "param", "short": "p", "type": "stringArray", "repeatable": true, "note": "ROSAENG-74244; oc process --param convention"},
       {"long": "param-file", "type": "stringArray", "repeatable": true, "note": "ROSAENG-74244; oc process --param-file convention"},
       {"long": "parameters", "type": "bool", "note": "ROSAENG-74244; oc process --parameters convention"},
-      {"long": "ignore-unknown-parameters", "type": "bool", "note": "ROSAENG-74244; oc process --ignore-unknown-parameters convention"}
+      {"long": "ignore-unknown-parameters", "type": "bool", "note": "ROSAENG-74244; oc process --ignore-unknown-parameters convention"},
+      {"long": "keep", "type": "bool", "note": "upstream hides this flag; openshellctl deliberately exposes it"}
     ],
     "list": [
       {"long": "limit", "type": "int", "default": "100", "note": "openshellctl page-size hint; upstream uses --page-size/--page-token for single-page pagination, openshellctl's ListAll follows all pages so --limit controls the per-page batch size"}

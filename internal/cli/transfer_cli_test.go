@@ -191,7 +191,10 @@ func TestWallClock(t *testing.T) {
 }
 
 func TestSSHConfigBlock_SpecialCharsEscaped(t *testing.T) {
-	target := &gatewayconfig.Target{Name: "my gateway"}
+	target := &gatewayconfig.Target{
+		Name:     "my gateway",
+		Resolved: &gatewayconfig.Resolved{Name: "my gateway"},
+	}
 	block := SSHConfigBlock("my sb", "ws", target)
 	if !strings.Contains(block, "'my gateway'") {
 		t.Errorf("gateway name not escaped in:\n%s", block)

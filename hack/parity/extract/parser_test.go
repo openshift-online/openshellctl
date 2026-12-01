@@ -400,6 +400,133 @@ func TestExtractQuoted(t *testing.T) {
 	}
 }
 
+func TestFindUnquotedClosingBracket(t *testing.T) {
+	tests := []struct {
+		in   string
+		want int
+	}{
+		{"arg(long)]", 9},
+		{`arg(value_name = "KEY[=VALUE]")]`, 31},
+		{"arg(long", -1},
+		{`]`, 0},
+		{`""]`, 2},
+	}
+	for _, tt := range tests {
+		got := findUnquotedClosingBracket(tt.in)
+		if got != tt.want {
+			t.Errorf("findUnquotedClosingBracket(%q) = %d, want %d", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestParse_V0110_BracketInValueName(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	create := findCommand(tree.Commands, []string{"provider", "create"})
+	if create == nil {
+		t.Fatal("provider create not found")
+	}
+
+	flagByLong := map[string]Flag{}
+	for _, f := range create.Flags {
+		flagByLong[f.Long] = f
+	}
+
+	cred, ok := flagByLong["credential"]
+	if !ok {
+		t.Fatal("--credential flag not found on provider create")
+	}
+	if len(cred.ConflictsWith) == 0 {
+		t.Error("--credential should have conflicts_with (bracket-in-value_name bug if missing)")
+	}
+	if len(cred.ConflictsWith) != 3 {
+		t.Errorf("--credential conflicts_with = %v, want 3 entries", cred.ConflictsWith)
+	}
+}
+
+func TestParse_V0110_GroupField(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	create := findCommand(tree.Commands, []string{"provider", "create"})
+	if create == nil {
+		t.Fatal("provider create not found")
+	}
+
+	flagByLong := map[string]Flag{}
+	for _, f := range create.Flags {
+		flagByLong[f.Long] = f
+	}
+
+	gcloud, ok := flagByLong["from-gcloud-adc"]
+	if !ok {
+		t.Fatal("--from-gcloud-adc flag not found on provider create")
+	}
+	if gcloud.Group != "cred_source" {
+		t.Errorf("--from-gcloud-adc group = %q, want \"cred_source\"", gcloud.Group)
+	}
+}
+
+func TestParse_V0110_CommandLevelArgGroup(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	create := findCommand(tree.Commands, []string{"provider", "create"})
+	if create == nil {
+		t.Fatal("provider create not found")
+	}
+
+	if len(create.ArgGroups) == 0 {
+		t.Fatal("provider create should have arg_groups")
+	}
+
+	var credGroup *ArgGroup
+	for i := range create.ArgGroups {
+		if create.ArgGroups[i].Name == "cred_source" {
+			credGroup = &create.ArgGroups[i]
+			break
+		}
+	}
+	if credGroup == nil {
+		t.Fatal("provider create missing cred_source ArgGroup")
+	}
+	if len(credGroup.Args) != 5 {
+		t.Errorf("cred_source args = %v, want 5 members", credGroup.Args)
+	}
+	if credGroup.Required {
+		t.Error("cred_source should not be required")
+	}
+	if !credGroup.Multiple {
+		t.Error("cred_source should be multiple")
+	}
+
+	// Also check profile import has a "source" group that IS required
+	importCmd := findCommand(tree.Commands, []string{"profile", "import"})
+	if importCmd == nil {
+		t.Fatal("profile import not found")
+	}
+	if len(importCmd.ArgGroups) == 0 {
+		t.Fatal("profile import should have arg_groups")
+	}
+	var srcGroup *ArgGroup
+	for i := range importCmd.ArgGroups {
+		if importCmd.ArgGroups[i].Name == "source" {
+			srcGroup = &importCmd.ArgGroups[i]
+			break
+		}
+	}
+	if srcGroup == nil {
+		t.Fatal("profile import missing source ArgGroup")
+	}
+	if !srcGroup.Required {
+		t.Error("source group should be required")
+	}
+	if len(srcGroup.Args) != 3 {
+		t.Errorf("source args = %v, want 3 members", srcGroup.Args)
+	}
+}
+
 func TestExtractTupleType(t *testing.T) {
 	tests := []struct {
 		in, want string

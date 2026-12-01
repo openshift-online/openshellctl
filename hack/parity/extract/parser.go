@@ -39,6 +39,7 @@ type parsedVariant struct {
 	name           string
 	aliases        []string
 	hidden         bool
+	argGroups      []ArgGroup
 	subcommandEnum string // non-empty → group pointing to another enum
 	fields         []parsedField
 }
@@ -293,7 +294,7 @@ func parseEnumBody(lines []string, i *int) []parsedVariant {
 		variantName := m[1]
 
 		// Parse command attributes
-		aliases, hidden := parseCommandAttrs(pendingAttrs)
+		aliases, hidden, argGroups := parseCommandAttrs(pendingAttrs)
 
 		// Determine if this variant has inline fields or is a unit variant
 		var fields []parsedField
@@ -323,6 +324,7 @@ func parseEnumBody(lines []string, i *int) []parsedVariant {
 			name:           variantName,
 			aliases:        aliases,
 			hidden:         hidden,
+			argGroups:      argGroups,
 			subcommandEnum: subcmdEnum,
 			fields:         fields,
 		})
@@ -514,8 +516,8 @@ func findUnquotedClosingBracket(s string) int {
 	return -1
 }
 
-// parseCommandAttrs extracts aliases and hidden from #[command(...)] attributes.
-func parseCommandAttrs(attrs []string) (aliases []string, hidden bool) {
+// parseCommandAttrs extracts aliases, hidden, and arg groups from #[command(...)] attributes.
+func parseCommandAttrs(attrs []string) (aliases []string, hidden bool, argGroups []ArgGroup) {
 	for _, attr := range attrs {
 		if !strings.HasPrefix(attr, "command(") {
 			continue
@@ -539,8 +541,60 @@ func parseCommandAttrs(attrs []string) (aliases []string, hidden bool) {
 		if strings.Contains(inner, "hide = true") || strings.Contains(inner, "hidden = true") {
 			hidden = true
 		}
+
+		// arg groups: group = clap::ArgGroup::new("name")...
+		for _, part := range splitAttrParts(inner) {
+			part = strings.TrimSpace(part)
+			if !strings.HasPrefix(part, "group = clap::ArgGroup::new(") && !strings.HasPrefix(part, "group=clap::ArgGroup::new(") {
+				continue
+			}
+			if ag, ok := parseArgGroupDecl(part); ok {
+				argGroups = append(argGroups, ag)
+			}
+		}
 	}
 	return
+}
+
+// parseArgGroupDecl parses a clap::ArgGroup::new("name").required(bool).multiple(bool).args([...]) declaration.
+func parseArgGroupDecl(s string) (ArgGroup, bool) {
+	var ag ArgGroup
+
+	nameStart := strings.Index(s, "ArgGroup::new(\"")
+	if nameStart < 0 {
+		return ag, false
+	}
+	nameStart += len("ArgGroup::new(\"")
+	nameEnd := strings.Index(s[nameStart:], "\"")
+	if nameEnd < 0 {
+		return ag, false
+	}
+	ag.Name = s[nameStart : nameStart+nameEnd]
+
+	if strings.Contains(s, ".required(true)") {
+		ag.Required = true
+	}
+	if strings.Contains(s, ".multiple(true)") {
+		ag.Multiple = true
+	}
+
+	argsIdx := strings.Index(s, ".args([")
+	if argsIdx >= 0 {
+		argsStart := argsIdx + len(".args([")
+		argsEnd := strings.Index(s[argsStart:], "])")
+		if argsEnd >= 0 {
+			argsList := s[argsStart : argsStart+argsEnd]
+			for _, item := range strings.Split(argsList, ",") {
+				item = strings.TrimSpace(item)
+				item = strings.Trim(item, "\"")
+				if item != "" {
+					ag.Args = append(ag.Args, item)
+				}
+			}
+		}
+	}
+
+	return ag, true
 }
 
 // resolveEnum recursively resolves a Subcommand enum into CommandDefs.
@@ -552,10 +606,11 @@ func resolveEnum(enum *parsedEnum, parentPath []string, enumMap map[string]*pars
 		path := append(append([]string{}, parentPath...), cmdName)
 
 		cmd := CommandDef{
-			Path:    path,
-			Name:    cmdName,
-			Aliases: v.aliases,
-			Hidden:  v.hidden,
+			Path:      path,
+			Name:      cmdName,
+			Aliases:   v.aliases,
+			Hidden:    v.hidden,
+			ArgGroups: v.argGroups,
 		}
 
 		if v.subcommandEnum != "" {

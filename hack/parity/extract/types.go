@@ -14,9 +14,18 @@ type CommandDef struct {
 	Name        string       `json:"name"`
 	Aliases     []string     `json:"aliases"`
 	Hidden      bool         `json:"hidden,omitempty"`
+	ArgGroups   []ArgGroup   `json:"arg_groups,omitempty"`
 	Positionals []Positional `json:"positionals,omitempty"`
 	Flags       []Flag       `json:"flags,omitempty"`
 	Children    []CommandDef `json:"children,omitempty"`
+}
+
+// ArgGroup describes a command-level clap::ArgGroup declaration.
+type ArgGroup struct {
+	Name     string   `json:"name"`
+	Args     []string `json:"args"`
+	Required bool     `json:"required,omitempty"`
+	Multiple bool     `json:"multiple,omitempty"`
 }
 
 // Positional describes a positional argument (no --long prefix).

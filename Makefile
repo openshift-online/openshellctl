@@ -157,7 +157,7 @@ generate: ## Run go generate
 	go generate ./...
 
 .PHONY: verify
-verify: verify-pin verify-tidy verify-generate verify-checksum-template ## Run all verification checks
+verify: verify-pin verify-tidy verify-generate verify-checksum-template verify-parity ## Run all verification checks
 
 .PHONY: verify-pin
 verify-pin: ## Verify the OpenShell pin is consistent
@@ -175,6 +175,15 @@ verify-generate: generate ## Verify generated code is up to date
 .PHONY: verify-checksum-template
 verify-checksum-template: ## Verify .goreleaser.yaml checksum template matches selfupdate.ChecksumAssetName
 	./hack/verify-checksum-template.sh
+
+.PHONY: verify-parity
+verify-parity: ## Verify extracted upstream CLI JSON is up to date
+	@echo "Checking upstream CLI JSON is current..."
+	@go run ./hack/parity/extract/ --tag v0.1.10 hack/parity/extract/testdata/main_v0.1.10.rs > /tmp/upstream_cli_check.json
+	@diff -q hack/parity/upstream_cli_v0.1.10.json /tmp/upstream_cli_check.json || \
+		(echo "hack/parity/upstream_cli_v0.1.10.json is stale — regenerate with: go run ./hack/parity/extract/ --tag v0.1.10 hack/parity/extract/testdata/main_v0.1.10.rs > hack/parity/upstream_cli_v0.1.10.json" && exit 1)
+	@rm -f /tmp/upstream_cli_check.json
+	@echo "verify-parity: OK"
 
 .PHONY: test-vuln
 test-vuln: ## Check for known vulnerabilities in dependencies
