@@ -7,7 +7,7 @@ sandboxes:
       env: development
     annotations: {}
     resource_version: 0
-    created_at: "2026-11-15 10:30:00"
+    created_at: '2026-11-15 10:30:00'
     phase: Ready
     current_policy_version: 0
     exit_code: null
@@ -25,7 +25,7 @@ sandboxes:
       env: ci
     annotations: {}
     resource_version: 0
-    created_at: "2026-11-15 11:30:00"
+    created_at: '2026-11-15 11:30:00'
     phase: Stopped
     current_policy_version: 0
     exit_code: null

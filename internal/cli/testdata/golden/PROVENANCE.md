@@ -45,8 +45,8 @@ Source: third-party/noyalib-0.0.53/src/ser.rs
 - **Empty sequence** (ser.rs:1396-1399): `[]`.
 - **Null** (ser.rs:700): `null`.
 - **Sequence indentation** (ser.rs:1405-1408): dash at `indent * config.indent` spaces; with compact_list_indent=false, sequence under a mapping key is at parent indent+1 (ser.rs:1591-1606).
-- **Timestamp-like strings**: noyalib's auto quoting catches strings that look like YAML 1.1 timestamps via `looks_like_number` → `resolves_as_non_string` (ser.rs:826-886); written as double-quoted. Then `openshell_core::yaml::to_string` (openshell-policy-schema/src/yaml.rs:81-122) also checks `needs_legacy_quotes` and re-quotes if not already quoted.
-- **Trailing newline**: noyalib `value_to_string` (ser.rs:646-656) does NOT append a trailing newline. Upstream uses `print!` (not `println!`) for YAML (output.rs:94).
+- **Timestamp-like strings**: noyalib's auto quoting catches strings that look like YAML 1.1 timestamps via `looks_like_number` → `resolves_as_non_string` (ser.rs:826-886). The `yaml` wrapper in `openshell-policy-schema/src/yaml.rs` re-emits strings needing legacy quotes with `quote_all`, which writes single quotes.
+- **Trailing newline**: noyalib `value_to_string` (ser.rs:646-656) does NOT append a trailing newline. Upstream output.rs uses `print!` (not `println!`) for YAML, so no trailing newline is appended.
 
 ## Color
 
@@ -65,8 +65,11 @@ evidence (indexmap dependency). Relied on for key ordering in JSON output.
 
 ### noyalib / openshell_core::yaml::to_string (all YAML goldens)
 Block style output, insertion-order keys, 2-space indent, double-quoted
-empty strings and timestamp-like strings. Source: noyalib 0.0.53 ser.rs
-(lines cited above) and openshell-policy-schema/src/yaml.rs:81-122.
+empty strings and single-quoted timestamp-like strings, no trailing newline.
+Source: noyalib 0.0.53 ser.rs (lines cited above) and
+openshell-policy-schema/src/yaml.rs:81-122. Mapping key order in both JSON
+and YAML depends on whether serde_json `preserve_order` is enabled in the
+particular upstream build, so key order in these goldens is not established.
 
 ### format_epoch_ms (all timestamp fields)
 Derived from commands/common.rs:76-101. Howard Hinnant civil_from_days
