@@ -24,17 +24,19 @@ func RenderProviders(w io.Writer, providers []*types.Provider, format Format) er
 }
 
 // RenderProvider writes `provider get`'s single-item table/json/yaml view.
+// JSON and YAML formats print the same mapping as providerListItem — key names
+// and metadata only, never config or credential values.
 func RenderProvider(w io.Writer, p *types.Provider, format Format) error {
 	switch format {
 	case FormatJSON:
-		data, err := marshalSortedJSON(providerMap(p))
+		data, err := marshalSortedJSON(providerListItem(p))
 		if err != nil {
 			return err
 		}
 		_, err = w.Write(data)
 		return err
 	case FormatYAML:
-		data, err := yaml.Marshal(providerMap(p))
+		data, err := yaml.Marshal(providerListItem(p))
 		if err != nil {
 			return err
 		}
@@ -167,21 +169,4 @@ func providerListItem(p *types.Provider) map[string]any {
 		m["credential_expires_at_ms"] = expiryMs
 	}
 	return m
-}
-
-// providerMap is the sorted-key map used for list/get JSON+YAML. Credential
-// *values* are never included — only their key names, so scripting against
-// this output can tell which credentials are set without ever seeing a
-// secret.
-func providerMap(p *types.Provider) map[string]any {
-	return map[string]any{
-		"config":           emptyMapIfNil(p.Spec.Config),
-		"created_at":       formatCreatedAt(p.CreatedAt),
-		"credential_keys":  sortedStringKeys(p.Spec.Credentials),
-		"id":               p.ID,
-		"name":             p.Name,
-		"resource_version": p.ResourceVersion,
-		"type":             p.Type,
-		"workspace":        p.Workspace,
-	}
 }
