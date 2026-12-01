@@ -111,11 +111,7 @@ func joinOrNone(keys []string) string {
 }
 
 func renderProvidersJSON(w io.Writer, providers []*types.Provider) error {
-	maps := make([]map[string]any, len(providers))
-	for i, p := range providers {
-		maps[i] = providerMap(p)
-	}
-	data, err := marshalSortedJSON(maps)
+	data, err := marshalSortedJSON(providerListEnvelope(providers))
 	if err != nil {
 		return err
 	}
@@ -124,16 +120,53 @@ func renderProvidersJSON(w io.Writer, providers []*types.Provider) error {
 }
 
 func renderProvidersYAML(w io.Writer, providers []*types.Provider) error {
-	maps := make([]map[string]any, len(providers))
-	for i, p := range providers {
-		maps[i] = providerMap(p)
-	}
-	data, err := yaml.Marshal(maps)
+	data, err := yaml.Marshal(providerListEnvelope(providers))
 	if err != nil {
 		return err
 	}
 	_, err = w.Write(data)
 	return err
+}
+
+func providerListEnvelope(providers []*types.Provider) map[string]any {
+	items := make([]map[string]any, len(providers))
+	for i, p := range providers {
+		items[i] = providerListItem(p)
+	}
+	return map[string]any{
+		"next_page_token": "",
+		"providers":       items,
+	}
+}
+
+func providerListItem(p *types.Provider) map[string]any {
+	m := map[string]any{
+		"credential_keys": providerCredentialKeys(p),
+		"id":              p.ID,
+		"name":            p.Name,
+		"type":            p.Type,
+		"workspace":       p.Workspace,
+	}
+	if len(p.Spec.Config) > 0 {
+		m["config_keys"] = sortedStringKeys(p.Spec.Config)
+	}
+	if len(p.Labels) > 0 {
+		m["labels"] = p.Labels
+	}
+	if p.ResourceVersion != 0 {
+		m["resource_version"] = p.ResourceVersion
+	}
+	if !p.CreatedAt.IsZero() {
+		m["created_at"] = formatCreatedAt(p.CreatedAt)
+	}
+	if len(p.Spec.CredentialExpiresAt) > 0 {
+		expiryMs := make(map[string]int64, len(p.Spec.CredentialExpiresAt))
+		for k, t := range p.Spec.CredentialExpiresAt {
+			expiryMs[k] = t.UnixMilli()
+		}
+		m["credential_expires_at_ms"] = expiryMs
+	}
+	return m
 }
 
 // providerMap is the sorted-key map used for list/get JSON+YAML. Credential

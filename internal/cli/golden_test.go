@@ -237,10 +237,6 @@ var knownGoldenGaps = map[string]string{
 	// sandbox_detail_to_json; policy_source/revision/policy need
 	// GetSandboxConfig RPC not yet wired.
 	"upstream_sandbox_get.json": "MCS-1631",
-
-	// provider list: JSON/YAML key set and ordering differ.
-	"upstream_provider_list.json": "MCS-1631",
-	"upstream_provider_list.yaml": "MCS-1631",
 }
 
 // --- Golden test driver ---
