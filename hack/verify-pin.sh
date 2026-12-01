@@ -25,6 +25,23 @@ fi
 
 echo "verify-pin: OpenShell pinned to ${pin_tag} (${pin_commit})"
 
+# Regression guard: the Makefile extracts the pin with awk NR==1{print $1}.
+# If that value contains whitespace or is not a single tag, ldflags break.
+makefile_pin="$(awk 'NR==1{print $1}' "${pin_file}")"
+if [[ -z "${makefile_pin}" ]]; then
+  echo "verify-pin: Makefile awk extraction yielded empty pin — check hack/openshell-pin line 1" >&2
+  exit 1
+fi
+if [[ "${makefile_pin}" != "${makefile_pin%%[[:space:]]*}" ]]; then
+  echo "verify-pin: Makefile pin contains whitespace: '${makefile_pin}' — ldflags will break" >&2
+  exit 1
+fi
+if ! [[ "${makefile_pin}" =~ ^v[0-9]+\.[0-9]+\.[0-9] ]]; then
+  echo "verify-pin: Makefile pin '${makefile_pin}' does not look like a version tag" >&2
+  exit 1
+fi
+echo "verify-pin: Makefile pin extraction OK (${makefile_pin})"
+
 # --- Line 2: sdk-go tag + commit (required) ---
 sdk_line="$(sed -n '2p' "${pin_file}")"
 if [[ -z "${sdk_line}" ]]; then

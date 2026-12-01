@@ -8,7 +8,7 @@ HOME ?= $(shell echo ~)
 # Build metadata injected via -ldflags.
 VERSION       ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT        ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
-OPENSHELL_PIN := $(shell awk '{print $$1}' hack/openshell-pin)
+OPENSHELL_PIN := $(shell awk 'NR==1{print $$1}' hack/openshell-pin)
 
 MODULE  := github.com/openshift-online/openshellctl
 LDFLAGS := -s -w \
