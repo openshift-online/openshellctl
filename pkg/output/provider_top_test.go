@@ -12,11 +12,12 @@ import (
 
 func prov(name, typ string) *types.Provider {
 	return &types.Provider{
-		ID:        "id-" + name,
-		Name:      name,
-		Type:      typ,
-		Workspace: "default",
-		CreatedAt: time.UnixMilli(1700000000000),
+		ID:              "id-" + name,
+		Name:            name,
+		Type:            typ,
+		Workspace:       "default",
+		CreatedAt:       time.UnixMilli(1700000000000),
+		ResourceVersion: 1,
 		Spec: types.ProviderSpec{
 			Credentials: map[string]string{"TOKEN": "secret"},
 			Config:      map[string]string{"org": "acme"},
@@ -96,11 +97,192 @@ func TestRenderProvider_Table(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := b.String()
-	if !strings.Contains(out, "Name:") || !strings.Contains(out, "gh") {
-		t.Errorf("get table = %s", out)
+	if !strings.HasPrefix(out, "Provider:\n") {
+		t.Errorf("get table must start with Provider: header, got %q", out)
+	}
+	if !strings.Contains(out, "  Id: id-gh") {
+		t.Errorf("get table missing Id line: %s", out)
+	}
+	if !strings.Contains(out, "  Name: gh") {
+		t.Errorf("get table missing Name line: %s", out)
 	}
 	if strings.Contains(out, "secret") {
 		t.Errorf("table must never print credential values: %s", out)
+	}
+}
+
+func TestRenderProvider_TableUpstreamLayout(t *testing.T) {
+	tests := []struct {
+		name     string
+		provider *types.Provider
+		want     string
+	}{
+		{
+			name: "basic_no_labels",
+			provider: &types.Provider{
+				ID:              "prov-001",
+				Name:            "my-openai",
+				Type:            "openai",
+				ResourceVersion: 5,
+				Spec: types.ProviderSpec{
+					Credentials: map[string]string{"api_key": "sk-redacted"},
+					Config:      map[string]string{"model": "gpt-4"},
+				},
+			},
+			want: "Provider:\n\n" +
+				"  Id: prov-001\n" +
+				"  Name: my-openai\n" +
+				"  Type: openai\n" +
+				"  Resource version: 5\n" +
+				"  Credential keys: api_key\n" +
+				"  Config keys: model\n",
+		},
+		{
+			name: "with_labels",
+			provider: &types.Provider{
+				ID:              "prov-001",
+				Name:            "my-openai",
+				Type:            "openai",
+				Labels:          map[string]string{"team": "sre", "env": "dev"},
+				ResourceVersion: 5,
+				Spec: types.ProviderSpec{
+					Credentials: map[string]string{"api_key": "sk-redacted"},
+					Config:      map[string]string{"model": "gpt-4"},
+				},
+			},
+			want: "Provider:\n\n" +
+				"  Id: prov-001\n" +
+				"  Name: my-openai\n" +
+				"  Type: openai\n" +
+				"  Labels: env=dev, team=sre\n" +
+				"  Resource version: 5\n" +
+				"  Credential keys: api_key\n" +
+				"  Config keys: model\n",
+		},
+		{
+			name: "no_credentials_no_config",
+			provider: &types.Provider{
+				ID:              "prov-002",
+				Name:            "empty",
+				Type:            "custom",
+				ResourceVersion: 1,
+				Spec:            types.ProviderSpec{},
+			},
+			want: "Provider:\n\n" +
+				"  Id: prov-002\n" +
+				"  Name: empty\n" +
+				"  Type: custom\n" +
+				"  Resource version: 1\n" +
+				"  Credential keys: <none>\n" +
+				"  Config keys: <none>\n",
+		},
+		{
+			name: "credential_handle_and_credential",
+			provider: &types.Provider{
+				ID:              "prov-003",
+				Name:            "mixed",
+				Type:            "azure",
+				ResourceVersion: 10,
+				Spec: types.ProviderSpec{
+					Credentials: map[string]string{"client_secret": "s"},
+					CredentialHandles: map[string]types.CredentialHandle{
+						"tenant_id": {Driver: "vault", Handle: "h1"},
+					},
+					Config: map[string]string{"region": "us-east"},
+				},
+			},
+			want: "Provider:\n\n" +
+				"  Id: prov-003\n" +
+				"  Name: mixed\n" +
+				"  Type: azure\n" +
+				"  Resource version: 10\n" +
+				"  Credential keys: client_secret, tenant_id\n" +
+				"  Config keys: region\n",
+		},
+		{
+			name: "duplicate_key_in_credentials_and_handles",
+			provider: &types.Provider{
+				ID:              "prov-004",
+				Name:            "dedup",
+				Type:            "github",
+				ResourceVersion: 3,
+				Spec: types.ProviderSpec{
+					Credentials: map[string]string{"token": "ghp_xxx"},
+					CredentialHandles: map[string]types.CredentialHandle{
+						"token": {Driver: "vault", Handle: "h2"},
+					},
+					Config: map[string]string{"org": "acme"},
+				},
+			},
+			want: "Provider:\n\n" +
+				"  Id: prov-004\n" +
+				"  Name: dedup\n" +
+				"  Type: github\n" +
+				"  Resource version: 3\n" +
+				"  Credential keys: token\n" +
+				"  Config keys: org\n",
+		},
+		{
+			name: "resource_version_zero",
+			provider: &types.Provider{
+				ID:              "prov-005",
+				Name:            "fresh",
+				Type:            "s3",
+				ResourceVersion: 0,
+				Spec: types.ProviderSpec{
+					Credentials: map[string]string{"access_key": "AK"},
+					Config:      map[string]string{"bucket": "b"},
+				},
+			},
+			want: "Provider:\n\n" +
+				"  Id: prov-005\n" +
+				"  Name: fresh\n" +
+				"  Type: s3\n" +
+				"  Resource version: 0\n" +
+				"  Credential keys: access_key\n" +
+				"  Config keys: bucket\n",
+		},
+		{
+			name: "values_never_printed",
+			provider: &types.Provider{
+				ID:              "prov-006",
+				Name:            "leaky",
+				Type:            "openai",
+				ResourceVersion: 1,
+				Spec: types.ProviderSpec{
+					Credentials: map[string]string{"api_key": "SECRETVALUE"},
+					Config:      map[string]string{"model": "CONFIGVALUE"},
+				},
+			},
+			want: "Provider:\n\n" +
+				"  Id: prov-006\n" +
+				"  Name: leaky\n" +
+				"  Type: openai\n" +
+				"  Resource version: 1\n" +
+				"  Credential keys: api_key\n" +
+				"  Config keys: model\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var b bytes.Buffer
+			if err := RenderProvider(&b, tt.provider, FormatTable); err != nil {
+				t.Fatal(err)
+			}
+			got := b.String()
+			if got != tt.want {
+				t.Errorf("output mismatch\n--- want ---\n%s\n--- got ---\n%s", tt.want, got)
+			}
+			if tt.name == "values_never_printed" {
+				if strings.Contains(got, "SECRETVALUE") {
+					t.Errorf("credential value leaked into output: %s", got)
+				}
+				if strings.Contains(got, "CONFIGVALUE") {
+					t.Errorf("config value leaked into output: %s", got)
+				}
+			}
+		})
 	}
 }
 
