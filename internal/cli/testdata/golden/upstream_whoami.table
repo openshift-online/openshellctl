@@ -1,0 +1,7 @@
+Current User
+
+  Subject: user@example.com
+  Name: Test User
+  Provider: https://auth.example.com
+  Roles: admin, user
+  Scopes: read, write

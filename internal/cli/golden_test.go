@@ -363,6 +363,7 @@ func TestGolden_UpstreamParity(t *testing.T) {
 	providers := loadFixtureProviders(t, "provider_list.json")
 	providerSingle := loadFixtureProvider(t, "provider_get.json")
 	sbName, sbProviders := loadFixtureSandboxProviders(t, "sandbox_provider_list.json")
+	user := loadFixtureCurrentUser(t, "whoami.json")
 
 	cases := []goldenCase{
 		{
@@ -445,6 +446,38 @@ func TestGolden_UpstreamParity(t *testing.T) {
 			},
 			GoldenFile: "upstream_sandbox_provider_list.table",
 		},
+		{
+			Name: "upstream_whoami_table",
+			Args: []string{"whoami"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().CurrentUser(gomock.Any()).Return(user, nil)
+			},
+			GoldenFile: "upstream_whoami.table",
+		},
+		{
+			Name: "upstream_sandbox_list_names",
+			Args: []string{"sandbox", "list", "--names"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(sandboxes, nil)
+			},
+			GoldenFile: "upstream_sandbox_list_names.table",
+		},
+		{
+			Name: "upstream_sandbox_list_ids",
+			Args: []string{"sandbox", "list", "--ids"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(sandboxes, nil)
+			},
+			GoldenFile: "upstream_sandbox_list_ids.table",
+		},
+		{
+			Name: "upstream_provider_list_names",
+			Args: []string{"provider", "list", "--names"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListProviders(gomock.Any(), "default", gomock.Any()).Return(providers, nil)
+			},
+			GoldenFile: "upstream_provider_list_names.table",
+		},
 	}
 
 	for _, tc := range cases {
@@ -508,13 +541,17 @@ func TestGolden_NoOrphanedFiles(t *testing.T) {
 		"testdata/golden/upstream_sandbox_list.table":          true,
 		"testdata/golden/upstream_sandbox_list.json":           true,
 		"testdata/golden/upstream_sandbox_list.yaml":           true,
+		"testdata/golden/upstream_sandbox_list_names.table":    true,
+		"testdata/golden/upstream_sandbox_list_ids.table":      true,
 		"testdata/golden/upstream_sandbox_get.table":           true,
 		"testdata/golden/upstream_sandbox_get.json":            true,
 		"testdata/golden/upstream_provider_list.table":         true,
 		"testdata/golden/upstream_provider_list.json":          true,
 		"testdata/golden/upstream_provider_list.yaml":          true,
+		"testdata/golden/upstream_provider_list_names.table":   true,
 		"testdata/golden/upstream_provider_get.table":          true,
 		"testdata/golden/upstream_sandbox_provider_list.table": true,
+		"testdata/golden/upstream_whoami.table":                true,
 		"testdata/golden/PROVENANCE.md":                        true,
 	}
 	for _, f := range goldenFiles(t) {
