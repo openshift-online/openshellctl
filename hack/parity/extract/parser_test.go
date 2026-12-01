@@ -932,6 +932,558 @@ enum Commands {
 	}
 }
 
+func TestParse_HiddenCommand_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Visible {
+        #[arg(long)]
+        name: String,
+    },
+    #[command(hidden = true)]
+    Hidden,
+}
+`
+	tree, _ := Parse(src, "test")
+	vis := findCommand(tree.Commands, []string{"visible"})
+	if vis == nil || vis.Hidden {
+		t.Error("visible should exist and NOT be hidden")
+	}
+	hid := findCommand(tree.Commands, []string{"hidden"})
+	if hid == nil || !hid.Hidden {
+		t.Error("hidden should exist and be hidden")
+	}
+}
+
+func TestParse_FlagLongOverride_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long = "env")]
+        envs: Vec<String>,
+        #[arg(long = "label")]
+        labels: Vec<String>,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	flagByLong := map[string]Flag{}
+	for _, f := range create.Flags {
+		flagByLong[f.Long] = f
+	}
+	env, ok := flagByLong["env"]
+	if !ok {
+		t.Fatal("--env flag not found")
+	}
+	if env.Name != "envs" {
+		t.Errorf("--env field name = %q, want 'envs'", env.Name)
+	}
+	lbl, ok := flagByLong["label"]
+	if !ok {
+		t.Fatal("--label flag not found")
+	}
+	if lbl.Name != "labels" {
+		t.Errorf("--label field name = %q, want 'labels'", lbl.Name)
+	}
+}
+
+func TestParse_HiddenFlag_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long, hide = true)]
+        keep: bool,
+        #[arg(long)]
+        name: String,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Name == "keep" {
+			if !f.Hidden {
+				t.Error("--keep should be hidden")
+			}
+			return
+		}
+	}
+	t.Error("keep flag not found")
+}
+
+func TestParse_ShortAndValueEnum_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(short = 'o', long = "output", value_enum, default_value_t = OutputFormat::Table)]
+        output: OutputFormat,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Long == "output" {
+			if f.Short != "o" {
+				t.Errorf("--output short = %q, want 'o'", f.Short)
+			}
+			if !f.ValueEnum {
+				t.Error("--output should be value_enum")
+			}
+			if f.Default != "table" {
+				t.Errorf("--output default = %q, want 'table'", f.Default)
+			}
+			return
+		}
+	}
+	t.Error("output flag not found")
+}
+
+func TestParse_PositionalLast_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long)]
+        name: String,
+        #[arg(last = true)]
+        command: Vec<String>,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	if len(create.Positionals) != 1 {
+		t.Fatalf("positionals = %d, want 1", len(create.Positionals))
+	}
+	p := create.Positionals[0]
+	if p.Name != "command" || !p.Last {
+		t.Errorf("positional = %+v, want name=command last=true", p)
+	}
+}
+
+func TestParse_GlobalFlagEnvAndShort_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[arg(long, short = 'g', global = true, env = "MY_GATEWAY")]
+    gateway: String,
+    #[arg(long, global = true)]
+    verbose: bool,
+
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Run,
+}
+`
+	tree, _ := Parse(src, "test")
+	if len(tree.GlobalFlags) != 2 {
+		t.Fatalf("global flags = %d, want 2", len(tree.GlobalFlags))
+	}
+	gw := tree.GlobalFlags[0]
+	if gw.Long != "gateway" || gw.Short != "g" || gw.Env != "MY_GATEWAY" {
+		t.Errorf("gateway flag: long=%q short=%q env=%q", gw.Long, gw.Short, gw.Env)
+	}
+	if !gw.Global {
+		t.Error("gateway should have Global=true")
+	}
+}
+
+func TestParse_BracketInValueName_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long, value_name = "KEY[=VALUE]", conflicts_with_all = ["bar", "baz", "qux"])]
+        credential: String,
+        #[arg(long)]
+        bar: bool,
+        #[arg(long)]
+        baz: bool,
+        #[arg(long)]
+        qux: bool,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	flagByLong := map[string]Flag{}
+	for _, f := range create.Flags {
+		flagByLong[f.Long] = f
+	}
+	cred, ok := flagByLong["credential"]
+	if !ok {
+		t.Fatal("--credential flag not found")
+	}
+	if len(cred.ConflictsWith) != 3 {
+		t.Errorf("--credential conflicts_with = %v, want 3 entries (bracket-in-value_name bug if fewer)", cred.ConflictsWith)
+	}
+}
+
+func TestParse_ArgGroupField_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long, group = "cred_source")]
+        from_gcloud_adc: bool,
+        #[arg(long, group = "cred_source")]
+        from_file: bool,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Long == "from-gcloud-adc" {
+			if f.Group != "cred_source" {
+				t.Errorf("--from-gcloud-adc group = %q, want \"cred_source\"", f.Group)
+			}
+			return
+		}
+	}
+	t.Error("--from-gcloud-adc flag not found")
+}
+
+func TestParse_CommandLevelArgGroup_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    #[command(group = clap::ArgGroup::new("cred_source").multiple(true).args(["from-gcloud", "from-file", "credential", "from-env", "from-vault"]))]
+    Create {
+        #[arg(long, group = "cred_source")]
+        from_gcloud: bool,
+        #[arg(long, group = "cred_source")]
+        from_file: bool,
+        #[arg(long, group = "cred_source")]
+        credential: String,
+        #[arg(long, group = "cred_source")]
+        from_env: bool,
+        #[arg(long, group = "cred_source")]
+        from_vault: bool,
+    },
+    #[command(group = clap::ArgGroup::new("source").required(true).args(["from-url", "from-file", "from-stdin"]))]
+    Import {
+        #[arg(long, group = "source")]
+        from_url: String,
+        #[arg(long, group = "source")]
+        from_file: String,
+        #[arg(long, group = "source")]
+        from_stdin: bool,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	if len(create.ArgGroups) == 0 {
+		t.Fatal("create should have arg_groups")
+	}
+	var credGroup *ArgGroup
+	for i := range create.ArgGroups {
+		if create.ArgGroups[i].Name == "cred_source" {
+			credGroup = &create.ArgGroups[i]
+			break
+		}
+	}
+	if credGroup == nil {
+		t.Fatal("create missing cred_source ArgGroup")
+	}
+	if len(credGroup.Args) != 5 {
+		t.Errorf("cred_source args = %v, want 5 members", credGroup.Args)
+	}
+	if credGroup.Required {
+		t.Error("cred_source should not be required")
+	}
+	if !credGroup.Multiple {
+		t.Error("cred_source should be multiple")
+	}
+
+	importCmd := findCommand(tree.Commands, []string{"import"})
+	if importCmd == nil {
+		t.Fatal("import not found")
+	}
+	if len(importCmd.ArgGroups) == 0 {
+		t.Fatal("import should have arg_groups")
+	}
+	var srcGroup *ArgGroup
+	for i := range importCmd.ArgGroups {
+		if importCmd.ArgGroups[i].Name == "source" {
+			srcGroup = &importCmd.ArgGroups[i]
+			break
+		}
+	}
+	if srcGroup == nil {
+		t.Fatal("import missing source ArgGroup")
+	}
+	if !srcGroup.Required {
+		t.Error("source group should be required")
+	}
+	if len(srcGroup.Args) != 3 {
+		t.Errorf("source args = %v, want 3 members", srcGroup.Args)
+	}
+}
+
+func TestParse_NumArgsAndDefaultMissingValue_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long, num_args = 0..=1, default_missing_value = "")]
+        gpu: Option<String>,
+        #[arg(long, num_args = 1..=3, default_missing_value = "auto")]
+        accel: Option<String>,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Name == "gpu" {
+			if f.NumArgs != "0..=1" {
+				t.Errorf("gpu num_args = %q, want \"0..=1\"", f.NumArgs)
+			}
+			if f.DefaultMissingValue != "" {
+				t.Errorf("gpu default_missing_value = %q, want empty string", f.DefaultMissingValue)
+			}
+		}
+		if f.Name == "accel" {
+			if f.NumArgs != "1..=3" {
+				t.Errorf("accel num_args = %q, want \"1..=3\"", f.NumArgs)
+			}
+			if f.DefaultMissingValue != "auto" {
+				t.Errorf("accel default_missing_value = %q, want \"auto\"", f.DefaultMissingValue)
+			}
+		}
+	}
+}
+
+func TestParse_ValueParserChoices_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long, value_parser = ["never", "on-failure", "always"])]
+        restart_policy: String,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Long == "restart-policy" {
+			if len(f.ValueParserChoices) != 3 {
+				t.Errorf("restart-policy value_parser_choices = %v, want [never on-failure always]", f.ValueParserChoices)
+			}
+			return
+		}
+	}
+	t.Error("restart-policy flag not found")
+}
+
+func TestParse_RequiredUnlessPresent_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Delete {
+        #[arg(required_unless_present = "all")]
+        names: Vec<String>,
+        #[arg(long)]
+        all: bool,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	del := findCommand(tree.Commands, []string{"delete"})
+	if del == nil {
+		t.Fatal("delete not found")
+	}
+	for _, p := range del.Positionals {
+		if p.Name == "names" {
+			if p.RequiredUnlessPresent != "all" {
+				t.Errorf("names required_unless_present = %q, want \"all\"", p.RequiredUnlessPresent)
+			}
+			return
+		}
+	}
+	t.Error("names positional not found")
+}
+
+func TestParse_FlattenedArgs_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(clap::Args)]
+struct ReadinessArgs {
+    #[arg(long)]
+    wait: bool,
+    #[arg(long)]
+    timeout: u64,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Update {
+        #[arg(long)]
+        name: String,
+        #[command(flatten)]
+        readiness: ReadinessArgs,
+    },
+}
+`
+	tree, _ := Parse(src, "test")
+	update := findCommand(tree.Commands, []string{"update"})
+	if update == nil {
+		t.Fatal("update not found")
+	}
+	flagByLong := map[string]Flag{}
+	for _, f := range update.Flags {
+		flagByLong[f.Long] = f
+	}
+	if _, ok := flagByLong["wait"]; !ok {
+		t.Error("update missing --wait from flattened ReadinessArgs")
+	}
+	if _, ok := flagByLong["timeout"]; !ok {
+		t.Error("update missing --timeout from flattened ReadinessArgs")
+	}
+	if _, ok := flagByLong["name"]; !ok {
+		t.Error("update missing --name")
+	}
+}
+
+func TestParse_NestedSubcommands_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    #[command(subcommand)]
+    Provider(ProviderCommands),
+    Status,
+}
+#[derive(Subcommand)]
+enum ProviderCommands {
+    List,
+    Attach {
+        #[arg(long)]
+        name: String,
+    },
+    Detach,
+    Status,
+}
+`
+	tree, _ := Parse(src, "test")
+	if len(tree.Commands) != 2 {
+		t.Fatalf("top-level commands = %d, want 2", len(tree.Commands))
+	}
+	prov := findCommand(tree.Commands, []string{"provider"})
+	if prov == nil {
+		t.Fatal("provider not found")
+	}
+	if len(prov.Children) != 4 {
+		t.Fatalf("provider children = %d, want 4", len(prov.Children))
+	}
+	want := []string{"list", "attach", "detach", "status"}
+	for i, w := range want {
+		if prov.Children[i].Name != w {
+			t.Errorf("provider child[%d] = %q, want %q", i, prov.Children[i].Name, w)
+		}
+	}
+}
+
 func TestNormaliseEnumDefault(t *testing.T) {
 	tests := []struct {
 		in, want string
