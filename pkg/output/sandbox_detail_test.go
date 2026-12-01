@@ -353,3 +353,152 @@ func TestRenderSandboxDetailYAML_Format(t *testing.T) {
 		t.Errorf("YAML mapping has %d keys, want 25", len(m))
 	}
 }
+
+var detailOnlyKeys = []string{
+	"restart_policy",
+	"main_process_instance_id",
+	"restart_count",
+	"next_restart_at_ms",
+	"main_process_started_at_ms",
+	"policy_source",
+	"revision",
+	"policy",
+}
+
+func TestRenderSandboxCreateJSON(t *testing.T) {
+	tests := []struct {
+		name  string
+		sb    *types.Sandbox
+		check func(t *testing.T, got map[string]any, raw []byte)
+	}{
+		{
+			name: "no_service_urls_18_keys",
+			sb: &types.Sandbox{
+				ID: "sb-c1", Name: "created", Workspace: "default",
+				Status: types.SandboxStatus{Phase: types.SandboxReady},
+			},
+			check: func(t *testing.T, got map[string]any, _ []byte) {
+				if len(got) != 18 {
+					t.Errorf("want 18 keys, got %d: %v", len(got), keys(got))
+				}
+				su, ok := got["service_urls"]
+				if !ok {
+					t.Fatal("missing key service_urls")
+				}
+				suMap, ok := su.(map[string]any)
+				if !ok {
+					t.Fatalf("service_urls = %v (%T), want empty map", su, su)
+				}
+				if len(suMap) != 0 {
+					t.Errorf("service_urls = %v, want empty map", suMap)
+				}
+				for _, k := range detailOnlyKeys {
+					if _, present := got[k]; present {
+						t.Errorf("detail-only key %q must not be in create output", k)
+					}
+				}
+			},
+		},
+		{
+			name: "two_service_urls_one_empty_key",
+			sb: &types.Sandbox{
+				ID: "sb-c2", Name: "with-svc", Workspace: "default",
+				ServiceURLs: map[string]string{
+					"":    "https://default.example.com",
+					"web": "https://web.example.com",
+				},
+				Status: types.SandboxStatus{Phase: types.SandboxReady},
+			},
+			check: func(t *testing.T, got map[string]any, _ []byte) {
+				if len(got) != 18 {
+					t.Errorf("want 18 keys, got %d: %v", len(got), keys(got))
+				}
+				su := got["service_urls"].(map[string]any)
+				if su[""] != "https://default.example.com" {
+					t.Errorf("service_urls[\"\"] = %v", su[""])
+				}
+				if su["web"] != "https://web.example.com" {
+					t.Errorf("service_urls[\"web\"] = %v", su["web"])
+				}
+			},
+		},
+		{
+			name: "json_one_value_one_newline",
+			sb: &types.Sandbox{
+				ID: "sb-c3", Name: "fmt", Workspace: "default",
+				Status: types.SandboxStatus{Phase: types.SandboxReady},
+			},
+			check: func(t *testing.T, _ map[string]any, raw []byte) {
+				dec := json.NewDecoder(bytes.NewReader(raw))
+				var v json.RawMessage
+				if err := dec.Decode(&v); err != nil {
+					t.Fatalf("decode JSON: %v", err)
+				}
+				if dec.More() {
+					t.Error("output contains more than one JSON value")
+				}
+				if len(raw) == 0 || raw[len(raw)-1] != '\n' {
+					t.Error("output does not end with a newline")
+				}
+				if len(raw) >= 2 && raw[len(raw)-2] == '\n' {
+					t.Error("output ends with more than one trailing newline")
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := RenderSandboxCreateJSON(&buf, tt.sb); err != nil {
+				t.Fatalf("RenderSandboxCreateJSON: %v", err)
+			}
+			raw := buf.Bytes()
+			var got map[string]any
+			if err := json.Unmarshal(raw, &got); err != nil {
+				t.Fatalf("unmarshal: %v", err)
+			}
+			tt.check(t, got, raw)
+		})
+	}
+}
+
+func TestRenderSandboxCreateYAML(t *testing.T) {
+	tests := []struct {
+		name  string
+		sb    *types.Sandbox
+		check func(t *testing.T, m map[string]any)
+	}{
+		{
+			name: "18_keys_no_detail_keys",
+			sb: &types.Sandbox{
+				ID: "sb-y1", Name: "yaml-test", Workspace: "default",
+				Status: types.SandboxStatus{Phase: types.SandboxReady},
+			},
+			check: func(t *testing.T, m map[string]any) {
+				if len(m) != 18 {
+					t.Errorf("want 18 keys, got %d: %v", len(m), keys(m))
+				}
+				for _, k := range detailOnlyKeys {
+					if _, present := m[k]; present {
+						t.Errorf("detail-only key %q must not be in create YAML output", k)
+					}
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := RenderSandboxCreateYAML(&buf, tt.sb); err != nil {
+				t.Fatalf("RenderSandboxCreateYAML: %v", err)
+			}
+			var m map[string]any
+			if err := yaml.Unmarshal(buf.Bytes(), &m); err != nil {
+				t.Fatalf("unmarshal YAML: %v", err)
+			}
+			tt.check(t, m)
+		})
+	}
+}
