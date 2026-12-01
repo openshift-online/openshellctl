@@ -690,14 +690,36 @@ func TestParityTree_ImplementedCommandFlagsExist(t *testing.T) {
 	t.Logf("Flag parity: %d known gaps (tracked), %d unknown gaps (failing)", known, unknown)
 }
 
+// upstreamPinTag is the single source of truth for the upstream tag used in
+// parity tests. It must match line 1 of hack/openshell-pin.
+const upstreamPinTag = "v0.1.10"
+
+// TestParityTree_JSONTagMatchesPin verifies the upstream JSON tag equals the
+// pinned upstream tag in hack/openshell-pin line 1.
+func TestParityTree_JSONTagMatchesPin(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	if tree.Tag != upstreamPinTag {
+		t.Errorf("upstream JSON tag = %q, want %q (from upstreamPinTag constant)", tree.Tag, upstreamPinTag)
+	}
+
+	pinData, err := os.ReadFile("../../hack/openshell-pin")
+	if err != nil {
+		t.Fatalf("reading hack/openshell-pin: %v", err)
+	}
+	pinLine1 := strings.SplitN(string(pinData), "\n", 2)[0]
+	pinTag := strings.Fields(pinLine1)[0]
+	if upstreamPinTag != pinTag {
+		t.Errorf("upstreamPinTag constant = %q, hack/openshell-pin line 1 tag = %q — they must match", upstreamPinTag, pinTag)
+	}
+}
+
 // TestParityTree_LeafCount validates the expected number of upstream leaf commands.
 func TestParityTree_LeafCount(t *testing.T) {
 	tree := loadUpstreamTree(t)
 	leaves := flattenLeaves(tree.Commands)
-	if len(leaves) < 90 {
-		t.Errorf("expected at least 90 upstream leaf commands, got %d", len(leaves))
+	if len(leaves) != 95 {
+		t.Errorf("expected exactly 95 upstream leaf commands, got %d", len(leaves))
 	}
-	t.Logf("upstream leaf commands: %d", len(leaves))
 }
 
 // TestParityTree_Summary provides an informational count of parity status.
