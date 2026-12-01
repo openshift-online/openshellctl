@@ -72,7 +72,7 @@ func countGroups(cmds []CommandDef) int {
 
 func TestParse_V0110_LeafAndGroupCount(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	if tree.Tag != "v0.1.10" {
 		t.Errorf("tag = %q, want v0.1.10", tree.Tag)
@@ -91,7 +91,7 @@ func TestParse_V0110_LeafAndGroupCount(t *testing.T) {
 
 func TestParse_V0110_TopLevelCommands(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	want := []string{
 		"sandbox", "forward", "service", "logs", "policy", "settings",
@@ -111,7 +111,7 @@ func TestParse_V0110_TopLevelCommands(t *testing.T) {
 
 func TestParse_V0110_GlobalFlags(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	if len(tree.GlobalFlags) != 8 {
 		t.Fatalf("global flags = %d, want 8", len(tree.GlobalFlags))
@@ -125,7 +125,7 @@ func TestParse_V0110_GlobalFlags(t *testing.T) {
 
 func TestParse_V0110_GlobalFlagsMarkedGlobal(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	for _, gf := range tree.GlobalFlags {
 		if !gf.Global {
@@ -152,7 +152,7 @@ enum Commands {
     },
 }
 `
-	tree := Parse(src, "test")
+	tree, _ := Parse(src, "test")
 	if len(tree.GlobalFlags) != 1 {
 		t.Fatalf("global flags = %d, want 1", len(tree.GlobalFlags))
 	}
@@ -163,7 +163,7 @@ enum Commands {
 
 func TestParse_V0110_Aliases(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	tests := []struct {
 		name    string
@@ -199,7 +199,7 @@ func TestParse_V0110_Aliases(t *testing.T) {
 
 func TestParse_V0110_HiddenCommands(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	rule := findCommand(tree.Commands, []string{"rule"})
 	if rule == nil || !rule.Hidden {
@@ -224,7 +224,7 @@ func TestParse_V0110_HiddenCommands(t *testing.T) {
 
 func TestParse_V0110_SandboxCreateFlags(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	create := findCommand(tree.Commands, []string{"sandbox", "create"})
 	if create == nil {
@@ -305,7 +305,7 @@ func TestParse_V0110_SandboxCreateFlags(t *testing.T) {
 
 func TestParse_V0110_SandboxProviderChildren(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	sp := findCommand(tree.Commands, []string{"sandbox", "provider"})
 	if sp == nil {
@@ -324,7 +324,7 @@ func TestParse_V0110_SandboxProviderChildren(t *testing.T) {
 
 func TestParse_V0110_FlattenedFields(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	// provider update uses #[command(flatten)] readiness: ProviderReadinessArgs
 	update := findCommand(tree.Commands, []string{"provider", "update"})
@@ -346,7 +346,7 @@ func TestParse_V0110_FlattenedFields(t *testing.T) {
 
 func TestParse_V015_Parses(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.5.rs")
-	tree := Parse(src, "v0.1.5")
+	tree, _ := Parse(src, "v0.1.5")
 
 	if tree.Tag != "v0.1.5" {
 		t.Errorf("tag = %q, want v0.1.5", tree.Tag)
@@ -459,7 +459,7 @@ func TestFindUnquotedClosingBracket(t *testing.T) {
 
 func TestParse_V0110_BracketInValueName(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	create := findCommand(tree.Commands, []string{"provider", "create"})
 	if create == nil {
@@ -485,7 +485,7 @@ func TestParse_V0110_BracketInValueName(t *testing.T) {
 
 func TestParse_V0110_GroupField(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	create := findCommand(tree.Commands, []string{"provider", "create"})
 	if create == nil {
@@ -508,7 +508,7 @@ func TestParse_V0110_GroupField(t *testing.T) {
 
 func TestParse_V0110_CommandLevelArgGroup(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	create := findCommand(tree.Commands, []string{"provider", "create"})
 	if create == nil {
@@ -587,7 +587,7 @@ enum Commands {
     },
 }
 `
-	tree := Parse(src, "test")
+	tree, _ := Parse(src, "test")
 	create := findCommand(tree.Commands, []string{"create"})
 	if create == nil {
 		t.Fatal("create command not found")
@@ -605,7 +605,7 @@ enum Commands {
 
 func TestParse_V0110_ExposeAuthorizationModeDefault(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	create := findCommand(tree.Commands, []string{"sandbox", "create"})
 	if create == nil {
@@ -639,7 +639,7 @@ enum Commands {
     },
 }
 `
-	tree := Parse(src, "test")
+	tree, _ := Parse(src, "test")
 	logs := findCommand(tree.Commands, []string{"logs"})
 	if logs == nil {
 		t.Fatal("logs command not found")
@@ -660,7 +660,7 @@ enum Commands {
 
 func TestParse_V0110_LogsNFlag_ShortOnly(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	logs := findCommand(tree.Commands, []string{"logs"})
 	if logs == nil {
@@ -734,7 +734,7 @@ func TestParseCommandAttrs_EdgeCases(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			aliases, hidden, _ := parseCommandAttrs(tt.attrs)
+			aliases, hidden, _, _, _ := parseCommandAttrs(tt.attrs)
 			if len(aliases) != len(tt.wantAliases) {
 				t.Errorf("aliases = %v, want %v", aliases, tt.wantAliases)
 			}
@@ -783,7 +783,7 @@ func TestExtractAttrValue_EdgeCases(t *testing.T) {
 
 func TestParse_V0110_NumArgs(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	create := findCommand(tree.Commands, []string{"sandbox", "create"})
 	if create == nil {
@@ -805,7 +805,7 @@ func TestParse_V0110_NumArgs(t *testing.T) {
 
 func TestParse_V0110_ValueParserChoices(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	create := findCommand(tree.Commands, []string{"sandbox", "create"})
 	if create == nil {
@@ -824,7 +824,7 @@ func TestParse_V0110_ValueParserChoices(t *testing.T) {
 
 func TestParse_V0110_RequiredUnlessPresent(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
-	tree := Parse(src, "v0.1.10")
+	tree, _ := Parse(src, "v0.1.10")
 
 	del := findCommand(tree.Commands, []string{"sandbox", "delete"})
 	if del == nil {
@@ -839,6 +839,97 @@ func TestParse_V0110_RequiredUnlessPresent(t *testing.T) {
 		}
 	}
 	t.Error("names positional not found on sandbox delete")
+}
+
+func TestParse_ReturnsProblems(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	_, problems := Parse(src, "v0.1.10")
+	if len(problems) != 0 {
+		t.Errorf("v0.1.10 fixture should produce 0 problems, got %d: %v", len(problems), problems)
+	}
+}
+
+func TestParse_V015_ReturnsZeroProblems(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.5.rs")
+	_, problems := Parse(src, "v0.1.5")
+	if len(problems) != 0 {
+		t.Errorf("v0.1.5 fixture should produce 0 problems, got %d: %v", len(problems), problems)
+	}
+}
+
+func TestParse_ConflictsWithMerge(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long, conflicts_with = "bar", conflicts_with_all = ["baz", "qux"])]
+        foo: bool,
+    },
+}
+`
+	tree, problems := Parse(src, "test")
+	if len(problems) != 0 {
+		t.Fatalf("unexpected problems: %v", problems)
+	}
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Name == "foo" {
+			want := []string{"bar", "baz", "qux"}
+			if len(f.ConflictsWith) != len(want) {
+				t.Fatalf("foo conflicts_with = %v, want %v", f.ConflictsWith, want)
+			}
+			for i, w := range want {
+				if f.ConflictsWith[i] != w {
+					t.Errorf("foo conflicts_with[%d] = %q, want %q", i, f.ConflictsWith[i], w)
+				}
+			}
+			return
+		}
+	}
+	t.Error("foo flag not found")
+}
+
+func TestParse_VisibleAliasVsAlias(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    #[command(visible_alias = "va", alias = "ha")]
+    Foo {
+        #[arg(long)]
+        name: String,
+    },
+}
+`
+	tree, problems := Parse(src, "test")
+	if len(problems) != 0 {
+		t.Fatalf("unexpected problems: %v", problems)
+	}
+	foo := findCommand(tree.Commands, []string{"foo"})
+	if foo == nil {
+		t.Fatal("foo not found")
+	}
+	if len(foo.Aliases) != 2 {
+		t.Fatalf("aliases = %v, want [va ha]", foo.Aliases)
+	}
+	if len(foo.VisibleAliases) != 1 || foo.VisibleAliases[0] != "va" {
+		t.Errorf("visible_aliases = %v, want [va]", foo.VisibleAliases)
+	}
+	if len(foo.HiddenAliases) != 1 || foo.HiddenAliases[0] != "ha" {
+		t.Errorf("hidden_aliases = %v, want [ha]", foo.HiddenAliases)
+	}
 }
 
 func TestNormaliseEnumDefault(t *testing.T) {

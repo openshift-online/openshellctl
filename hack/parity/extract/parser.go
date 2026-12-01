@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -55,6 +56,8 @@ type parsedEnum struct {
 type parsedVariant struct {
 	name           string
 	aliases        []string
+	visibleAliases []string
+	hiddenAliases  []string
 	hidden         bool
 	argGroups      []ArgGroup
 	subcommandEnum string // non-empty → group pointing to another enum
@@ -85,7 +88,11 @@ var (
 )
 
 // Parse reads a Rust source file and extracts the CLI tree.
-func Parse(src, tag string) CLITree {
+// It returns the tree and a list of problems encountered during parsing.
+// A non-empty problem list means the source contained constructs the
+// parser did not fully understand; callers should treat these as warnings
+// or errors depending on context.
+func Parse(src, tag string) (CLITree, []string) {
 	lines := strings.Split(src, "\n")
 
 	enums := parseSubcommandEnums(lines)
@@ -102,16 +109,20 @@ func Parse(src, tag string) CLITree {
 		structMap[structs[i].name] = &structs[i]
 	}
 
+	var problems []string
+
 	var commands []CommandDef
 	if rootEnum, ok := enumMap[rootSubcmdEnum]; ok {
 		commands = resolveEnum(rootEnum, nil, enumMap, structMap, valueEnumDefaults)
+	} else if rootSubcmdEnum != "" {
+		problems = append(problems, fmt.Sprintf("root subcommand enum %q not found", rootSubcmdEnum))
 	}
 
 	return CLITree{
 		Tag:         tag,
 		GlobalFlags: convertFlags(globalFlags, valueEnumDefaults),
 		Commands:    commands,
-	}
+	}, problems
 }
 
 // parseValueEnumDefaults finds all enums deriving ValueEnum and extracts
@@ -368,7 +379,7 @@ func parseEnumBody(lines []string, i *int) []parsedVariant {
 		variantName := m[1]
 
 		// Parse command attributes
-		aliases, hidden, argGroups := parseCommandAttrs(pendingAttrs)
+		aliases, hidden, argGroups, visibleAliases, hiddenAliasesSlice := parseCommandAttrs(pendingAttrs)
 
 		// Determine if this variant has inline fields or is a unit variant
 		var fields []parsedField
@@ -397,6 +408,8 @@ func parseEnumBody(lines []string, i *int) []parsedVariant {
 		variants = append(variants, parsedVariant{
 			name:           variantName,
 			aliases:        aliases,
+			visibleAliases: visibleAliases,
+			hiddenAliases:  hiddenAliasesSlice,
 			hidden:         hidden,
 			argGroups:      argGroups,
 			subcommandEnum: subcmdEnum,
@@ -591,7 +604,7 @@ func findUnquotedClosingBracket(s string) int {
 }
 
 // parseCommandAttrs extracts aliases, hidden, and arg groups from #[command(...)] attributes.
-func parseCommandAttrs(attrs []string) (aliases []string, hidden bool, argGroups []ArgGroup) {
+func parseCommandAttrs(attrs []string) (aliases []string, hidden bool, argGroups []ArgGroup, visibleAliases []string, hiddenAliases []string) {
 	for _, attr := range attrs {
 		inner, ok := strings.CutPrefix(attr, "command(")
 		if !ok {
@@ -599,15 +612,20 @@ func parseCommandAttrs(attrs []string) (aliases []string, hidden bool, argGroups
 		}
 		inner, _ = strings.CutSuffix(inner, ")")
 
-		// aliases
-		for _, prefix := range []string{"alias", "visible_alias"} {
-			for _, part := range splitAttrParts(inner) {
-				part = strings.TrimSpace(part)
-				if strings.HasPrefix(part, prefix+" =") || strings.HasPrefix(part, prefix+"=") {
-					val := extractQuoted(part)
-					if val != "" {
-						aliases = append(aliases, val)
-					}
+		// aliases — distinguish visible_alias from (hidden) alias
+		for _, part := range splitAttrParts(inner) {
+			part = strings.TrimSpace(part)
+			if strings.HasPrefix(part, "visible_alias =") || strings.HasPrefix(part, "visible_alias=") {
+				val := extractQuoted(part)
+				if val != "" {
+					aliases = append(aliases, val)
+					visibleAliases = append(visibleAliases, val)
+				}
+			} else if strings.HasPrefix(part, "alias =") || strings.HasPrefix(part, "alias=") {
+				val := extractQuoted(part)
+				if val != "" {
+					aliases = append(aliases, val)
+					hiddenAliases = append(hiddenAliases, val)
 				}
 			}
 		}
@@ -676,11 +694,13 @@ func resolveEnum(enum *parsedEnum, parentPath []string, enumMap map[string]*pars
 		path := append(append([]string{}, parentPath...), cmdName)
 
 		cmd := CommandDef{
-			Path:      path,
-			Name:      cmdName,
-			Aliases:   v.aliases,
-			Hidden:    v.hidden,
-			ArgGroups: v.argGroups,
+			Path:           path,
+			Name:           cmdName,
+			Aliases:        v.aliases,
+			VisibleAliases: v.visibleAliases,
+			HiddenAliases:  v.hiddenAliases,
+			Hidden:         v.hidden,
+			ArgGroups:      v.argGroups,
 		}
 
 		if v.subcommandEnum != "" {
@@ -835,12 +855,12 @@ func fieldToFlag(f parsedField, valueEnumDefaults map[string]string) Flag {
 		flag.ValueParserChoices = vp
 	}
 
-	// Conflicts
+	// Conflicts — merge conflicts_with and conflicts_with_all
 	if cw := extractAttrStringValue(attrs, "conflicts_with"); cw != "" {
-		flag.ConflictsWith = []string{cw}
+		flag.ConflictsWith = append(flag.ConflictsWith, cw)
 	}
 	if cwa := extractAttrList(attrs, "conflicts_with_all"); len(cwa) > 0 {
-		flag.ConflictsWith = cwa
+		flag.ConflictsWith = append(flag.ConflictsWith, cwa...)
 	}
 
 	// Requires

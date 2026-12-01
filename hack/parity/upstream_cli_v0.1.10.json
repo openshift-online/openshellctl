@@ -71,6 +71,9 @@
       "aliases": [
         "sb"
       ],
+      "hidden_aliases": [
+        "sb"
+      ],
       "children": [
         {
           "path": [
@@ -1023,6 +1026,9 @@
       "aliases": [
         "fwd"
       ],
+      "hidden_aliases": [
+        "fwd"
+      ],
       "children": [
         {
           "path": [
@@ -1126,6 +1132,9 @@
       ],
       "name": "service",
       "aliases": [
+        "svc"
+      ],
+      "hidden_aliases": [
         "svc"
       ],
       "children": [
@@ -1249,6 +1258,9 @@
       "aliases": [
         "lg"
       ],
+      "hidden_aliases": [
+        "lg"
+      ],
       "positionals": [
         {
           "name": "name",
@@ -1292,6 +1304,9 @@
       ],
       "name": "policy",
       "aliases": [
+        "pol"
+      ],
+      "hidden_aliases": [
         "pol"
       ],
       "children": [
@@ -1649,6 +1664,9 @@
       ],
       "name": "rule",
       "aliases": [
+        "rl"
+      ],
+      "visible_aliases": [
         "rl"
       ],
       "hidden": true,
@@ -2690,6 +2708,9 @@
       "aliases": [
         "ws"
       ],
+      "hidden_aliases": [
+        "ws"
+      ],
       "children": [
         {
           "path": [
@@ -3069,6 +3090,9 @@
       "aliases": [
         "gw"
       ],
+      "hidden_aliases": [
+        "gw"
+      ],
       "children": [
         {
           "path": [
@@ -3274,6 +3298,9 @@
       ],
       "name": "doctor",
       "aliases": [
+        "dr"
+      ],
+      "visible_aliases": [
         "dr"
       ],
       "hidden": true,

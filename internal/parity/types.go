@@ -10,14 +10,16 @@ type CLITree struct {
 // CommandDef describes a command node — either a group (has children) or a
 // leaf (has flags/positionals).
 type CommandDef struct {
-	Path        []string     `json:"path"`
-	Name        string       `json:"name"`
-	Aliases     []string     `json:"aliases"`
-	Hidden      bool         `json:"hidden,omitempty"`
-	ArgGroups   []ArgGroup   `json:"arg_groups,omitempty"`
-	Positionals []Positional `json:"positionals,omitempty"`
-	Flags       []Flag       `json:"flags,omitempty"`
-	Children    []CommandDef `json:"children,omitempty"`
+	Path           []string     `json:"path"`
+	Name           string       `json:"name"`
+	Aliases        []string     `json:"aliases"`
+	VisibleAliases []string     `json:"visible_aliases,omitempty"`
+	HiddenAliases  []string     `json:"hidden_aliases,omitempty"`
+	Hidden         bool         `json:"hidden,omitempty"`
+	ArgGroups      []ArgGroup   `json:"arg_groups,omitempty"`
+	Positionals    []Positional `json:"positionals,omitempty"`
+	Flags          []Flag       `json:"flags,omitempty"`
+	Children       []CommandDef `json:"children,omitempty"`
 }
 
 // ArgGroup describes a command-level clap::ArgGroup declaration.

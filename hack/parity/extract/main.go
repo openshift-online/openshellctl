@@ -29,7 +29,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	tree := Parse(string(src), *tag)
+	tree, problems := Parse(string(src), *tag)
+	if len(problems) > 0 {
+		for _, p := range problems {
+			fmt.Fprintf(os.Stderr, "extract: problem: %s\n", p)
+		}
+		os.Exit(1)
+	}
 
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
