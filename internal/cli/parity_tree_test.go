@@ -707,8 +707,15 @@ func TestParityTree_ImplementedCommandPositionals(t *testing.T) {
 	t.Logf("Positional parity: %d/%d implemented commands with upstream positionals have Args validators", withPositionals, total)
 }
 
+// knownShortFlagGaps lists upstream short-flag mismatches that are not yet
+// fixed, keyed by "command/flag" → card ID. Unknown mismatches fail the test.
+//
+//nolint:gochecknoglobals // test classification data
+var knownShortFlagGaps = map[string]string{}
+
 // TestParityTree_ImplementedFlagShorts checks that upstream short flags (-x)
-// are registered on implemented cobra commands.
+// are registered on implemented cobra commands. Mismatches not in the
+// allow-list fail the test.
 func TestParityTree_ImplementedFlagShorts(t *testing.T) {
 	tree := loadUpstreamTree(t)
 	viper.Reset()
@@ -723,7 +730,7 @@ func TestParityTree_ImplementedFlagShorts(t *testing.T) {
 		}
 	}
 
-	var matched, mismatched int
+	var matched, known, unknown int
 	for path, class := range upstreamCommandClassifications {
 		if class.Status != "implemented" {
 			continue
@@ -746,13 +753,19 @@ func TestParityTree_ImplementedFlagShorts(t *testing.T) {
 			}
 			if f.Shorthand == uf.Short {
 				matched++
+				continue
+			}
+			key := path + "/" + uf.Long
+			if cardID, ok := knownShortFlagGaps[key]; ok {
+				t.Logf("command %q flag --%s: upstream short -%s, cobra short -%s (tracked by %s)", path, uf.Long, uf.Short, f.Shorthand, cardID)
+				known++
 			} else {
-				t.Logf("command %q flag --%s: upstream short -%s, cobra short -%s", path, uf.Long, uf.Short, f.Shorthand)
-				mismatched++
+				t.Errorf("command %q flag --%s: upstream short -%s, cobra short -%s — add to knownShortFlagGaps or fix it", path, uf.Long, uf.Short, f.Shorthand)
+				unknown++
 			}
 		}
 	}
-	t.Logf("Short flag parity: %d match, %d mismatch", matched, mismatched)
+	t.Logf("Short flag parity: %d match, %d known gaps, %d unknown gaps", matched, known, unknown)
 }
 
 // TestParityTree_ImplementedFlagConflicts checks that upstream conflicts_with
