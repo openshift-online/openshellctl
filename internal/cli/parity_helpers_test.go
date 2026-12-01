@@ -1,0 +1,879 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/openshift-online/openshellctl/internal/parity"
+	"github.com/spf13/cobra"
+)
+
+func loadUpstreamTree(t *testing.T) upstreamCLITree {
+	t.Helper()
+	data, err := os.ReadFile("../../hack/parity/upstream_cli_v0.1.10.json")
+	if err != nil {
+		t.Fatalf("upstream CLI JSON not found (run: go run ./hack/parity/extract/ --tag v0.1.10 hack/parity/extract/testdata/main_v0.1.10.rs > hack/parity/upstream_cli_v0.1.10.json): %v", err)
+	}
+	var tree upstreamCLITree
+	if err := json.Unmarshal(data, &tree); err != nil {
+		t.Fatalf("parsing upstream CLI JSON: %v", err)
+	}
+	return tree
+}
+
+// flattenLeaves recursively collects all leaf commands (commands with no children).
+func flattenLeaves(cmds []upstreamTreeCmd) []upstreamTreeCmd {
+	var leaves []upstreamTreeCmd
+	for _, cmd := range cmds {
+		if len(cmd.Children) > 0 {
+			leaves = append(leaves, flattenLeaves(cmd.Children)...)
+		} else {
+			leaves = append(leaves, cmd)
+		}
+	}
+	return leaves
+}
+
+// collectCobraTree walks the cobra command tree and returns a map of
+// "parent/child/leaf" path -> *cobra.Command for all commands.
+func collectCobraTree(root *cobra.Command) map[string]*cobra.Command {
+	tree := map[string]*cobra.Command{}
+	var walk func(cmd *cobra.Command, path string)
+	walk = func(cmd *cobra.Command, path string) {
+		for _, child := range cmd.Commands() {
+			childPath := child.Name()
+			if path != "" {
+				childPath = path + "/" + child.Name()
+			}
+			tree[childPath] = child
+			walk(child, childPath)
+		}
+	}
+	walk(root, "")
+	return tree
+}
+
+// findUpstreamLeaf returns the upstream command at the given path, or nil.
+func findUpstreamLeaf(cmds []upstreamTreeCmd, target string) *upstreamTreeCmd {
+	for i, cmd := range cmds {
+		if strings.Join(cmd.Path, "/") == target {
+			return &cmds[i]
+		}
+		if found := findUpstreamLeaf(cmd.Children, target); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func loadExtensionCommands(t *testing.T) map[string]bool {
+	t.Helper()
+	data, err := os.ReadFile("../../hack/parity/openshellctl_extensions.json")
+	if err != nil {
+		t.Fatalf("reading openshellctl_extensions.json: %v", err)
+	}
+	var doc extensionsDoc
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("parsing openshellctl_extensions.json: %v", err)
+	}
+	m := make(map[string]bool, len(doc.ExtensionCommands))
+	for _, p := range doc.ExtensionCommands {
+		m[p] = true
+	}
+	if len(m) == 0 {
+		t.Fatal("openshellctl_extensions.json has empty extension_commands list")
+	}
+	return m
+}
+
+// loadExtensionFlagsByCommand returns a map of "command-path" → set of
+// extension flag long names from the openshellctl_extensions.json
+// "subcommands" and "persistent_flags" sections.
+func loadExtensionFlagsByCommand(t *testing.T) map[string]map[string]bool {
+	t.Helper()
+	data, err := os.ReadFile("../../hack/parity/openshellctl_extensions.json")
+	if err != nil {
+		t.Fatalf("reading openshellctl_extensions.json: %v", err)
+	}
+	var raw struct {
+		Subcommands     map[string]json.RawMessage `json:"subcommands"`
+		PersistentFlags struct {
+			OpenshellctlOnly []struct {
+				Long string `json:"long"`
+			} `json:"openshellctl_only"`
+		} `json:"persistent_flags"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatalf("parsing openshellctl_extensions.json: %v", err)
+	}
+
+	result := map[string]map[string]bool{}
+
+	persistentOnly := map[string]bool{}
+	for _, pf := range raw.PersistentFlags.OpenshellctlOnly {
+		persistentOnly[pf.Long] = true
+	}
+	result["__persistent__"] = persistentOnly
+
+	for cmd, flags := range raw.Subcommands {
+		var entries []struct {
+			Long string `json:"long"`
+		}
+		if err := json.Unmarshal(flags, &entries); err != nil {
+			continue
+		}
+		m := map[string]bool{}
+		for _, e := range entries {
+			m[e.Long] = true
+		}
+		result[cmd] = m
+	}
+	return result
+}
+
+// staleFlagGapReason returns a non-empty reason if a knownFlagGaps entry is
+// stale: the command is not classified as implemented, the flag does not exist
+// upstream, or cobra now registers the flag. Pure function for table-testing.
+func staleFlagGapReason(
+	cmdPath, flagLong string,
+	classifications map[string]commandClassification,
+	upstreamCmds []upstreamTreeCmd,
+	cobraTree map[string]*cobra.Command,
+	globalFlags map[string]bool,
+) string {
+	class, ok := classifications[cmdPath]
+	if !ok {
+		return "command path not classified"
+	}
+	if class.Status != statusImplemented {
+		return "command not classified as implemented"
+	}
+
+	if globalFlags[flagLong] {
+		return "flag is an upstream global flag"
+	}
+
+	upstream := findUpstreamLeaf(upstreamCmds, cmdPath)
+	if upstream == nil {
+		return "command not found in upstream tree"
+	}
+
+	found := false
+	hidden := false
+	for _, uf := range upstream.Flags {
+		if uf.Long == flagLong {
+			found = true
+			hidden = uf.Hidden
+			break
+		}
+	}
+	if !found {
+		return "flag not found in upstream command"
+	}
+	if hidden {
+		return "flag is hidden upstream (parity tests skip hidden flags)"
+	}
+
+	cobraCmd, ok := cobraTree[cmdPath]
+	if !ok {
+		return "command not in cobra tree"
+	}
+	if cobraCmd.Flags().Lookup(flagLong) != nil || cobraCmd.InheritedFlags().Lookup(flagLong) != nil {
+		return "flag now registered in cobra (gap closed)"
+	}
+
+	return ""
+}
+
+// defaultsEquivalent returns true if the upstream and cobra defaults are
+// semantically equal. It handles the case where a cobra slice flag default
+// is "[x]" and the upstream default is "x".
+func defaultsEquivalent(upstream, cobraDefault string) bool {
+	if upstream == cobraDefault {
+		return true
+	}
+	if len(cobraDefault) >= 3 && cobraDefault[0] == '[' && cobraDefault[len(cobraDefault)-1] == ']' {
+		inner := cobraDefault[1 : len(cobraDefault)-1]
+		if inner == upstream {
+			return true
+		}
+	}
+	return false
+}
+
+// checkArgsValidator tests a cobra Args validator against upstream positional
+// expectations. It returns "" if the validator correctly accepts/rejects
+// the expected argument counts, or a mismatch reason.
+func checkArgsValidator(cmd *cobra.Command, positionals []parity.Positional) string {
+	if cmd.Args == nil && cmd.ValidArgsFunction == nil {
+		return "no Args validator"
+	}
+	if cmd.Args == nil {
+		return ""
+	}
+
+	requiredCount := 0
+	variadic := false
+	for _, p := range positionals {
+		if p.Required {
+			requiredCount++
+		}
+		if p.Last || p.NumArgs != "" || strings.Contains(p.Type, "Vec<") {
+			variadic = true
+		}
+	}
+	totalCount := len(positionals)
+
+	testCmd := &cobra.Command{Use: cmd.Use}
+
+	tooFew := requiredCount - 1
+	if tooFew < 0 {
+		tooFew = 0
+	}
+	exact := totalCount
+	if exact < 1 {
+		exact = 1
+	}
+	tooMany := totalCount + 2
+
+	if requiredCount > 0 && tooFew < requiredCount {
+		args := make([]string, tooFew)
+		for i := range args {
+			args[i] = "arg"
+		}
+		if err := cmd.Args(testCmd, args); err == nil {
+			return fmt.Sprintf("accepted %d args (too few, need %d required)", tooFew, requiredCount)
+		}
+	}
+
+	exactArgs := make([]string, exact)
+	for i := range exactArgs {
+		exactArgs[i] = "arg"
+	}
+	if err := cmd.Args(testCmd, exactArgs); err != nil {
+		return fmt.Sprintf("rejected %d args (expected acceptance): %v", exact, err)
+	}
+
+	if !variadic {
+		manyArgs := make([]string, tooMany)
+		for i := range manyArgs {
+			manyArgs[i] = "arg"
+		}
+		if err := cmd.Args(testCmd, manyArgs); err == nil {
+			return fmt.Sprintf("accepted %d args (too many, non-variadic with %d positionals)", tooMany, totalCount)
+		}
+	}
+
+	return ""
+}
+
+// classifyUpstreamDeclaration decides whether a single upstream
+// conflicts_with or requires declaration is enforced, a known gap, or
+// unknown. It is a pure function for table-testing.
+//
+// relatedFlags uses upstream (clap) naming: underscores for multi-word
+// flags. The function converts to cobra-style hyphens when checking
+// annotations.
+//
+// allUpstreamRequires (optional) maps flag long names to their requires
+// lists for the same command. When annotationKey is the required-together
+// key, a one-directional upstream requires (A→B but no B→A) must not
+// count as enforced by cobra's bidirectional annotation.
+func classifyUpstreamDeclaration(
+	cmdPath, flagLong string,
+	relatedFlags []string,
+	annotationKey string,
+	cobraTree map[string]*cobra.Command,
+	knownGaps map[string]string,
+	enforcedMap map[string]string,
+	allUpstreamRequires map[string][]string,
+) string {
+	key := cmdPath + "/" + flagLong
+
+	if _, ok := enforcedMap[key]; ok {
+		return "enforced"
+	}
+
+	if cobraCmd, ok := cobraTree[cmdPath]; ok {
+		f := cobraCmd.Flags().Lookup(flagLong)
+		if f == nil {
+			if inh := cobraCmd.InheritedFlags(); inh != nil {
+				f = inh.Lookup(flagLong)
+			}
+		}
+		if f != nil {
+			if groups, ok := f.Annotations[annotationKey]; ok && len(groups) > 0 {
+				isBidirectional := annotationKey == "cobra_annotation_required_if_others_set"
+				if isBidirectional && allUpstreamRequires != nil {
+					for _, rel := range relatedFlags {
+						relKebab := strings.ReplaceAll(rel, "_", "-")
+						reverseReqs := allUpstreamRequires[relKebab]
+						hasReverse := false
+						for _, rr := range reverseReqs {
+							if strings.ReplaceAll(rr, "_", "-") == flagLong {
+								hasReverse = true
+								break
+							}
+						}
+						if !hasReverse {
+							if _, ok := knownGaps[key]; ok {
+								return "known_gap"
+							}
+							return "unknown"
+						}
+					}
+				}
+
+				allCovered := true
+				for _, rel := range relatedFlags {
+					cobraRel := strings.ReplaceAll(rel, "_", "-")
+					covered := false
+					for _, group := range groups {
+						for _, name := range strings.Split(group, " ") {
+							if name == cobraRel {
+								covered = true
+								break
+							}
+						}
+						if covered {
+							break
+						}
+					}
+					if !covered {
+						allCovered = false
+						break
+					}
+				}
+				if allCovered {
+					return "enforced"
+				}
+			}
+		}
+	}
+
+	if _, ok := knownGaps[key]; ok {
+		return "known_gap"
+	}
+
+	return "unknown"
+}
+
+// classifyArgGroup decides whether a single upstream arg group is enforced,
+// a known gap, or unknown. Pure function for table-testing.
+func classifyArgGroup(
+	cmdPath string,
+	ag parity.ArgGroup,
+	cobraTree map[string]*cobra.Command,
+	knownGaps map[string]string,
+) string {
+	key := cmdPath + "/" + ag.Name
+	cobraCmd, ok := cobraTree[cmdPath]
+	if !ok {
+		if _, ok := knownGaps[key]; ok {
+			return "known_gap"
+		}
+		return "unknown"
+	}
+
+	if ag.Required && !ag.Multiple {
+		allPresent := true
+		for _, member := range ag.Args {
+			memberKebab := strings.ReplaceAll(member, "_", "-")
+			f := cobraCmd.Flags().Lookup(memberKebab)
+			if f == nil {
+				allPresent = false
+				break
+			}
+			groups, hasAnno := f.Annotations["cobra_annotation_one_required"]
+			if !hasAnno || len(groups) == 0 {
+				allPresent = false
+				break
+			}
+			found := false
+			for _, g := range groups {
+				for _, name := range strings.Split(g, " ") {
+					for _, other := range ag.Args {
+						if name == strings.ReplaceAll(other, "_", "-") && name != memberKebab {
+							found = true
+						}
+					}
+				}
+			}
+			if !found {
+				allPresent = false
+				break
+			}
+		}
+		if allPresent {
+			return "enforced"
+		}
+	}
+
+	if !ag.Multiple {
+		allMutex := true
+		for _, member := range ag.Args {
+			memberKebab := strings.ReplaceAll(member, "_", "-")
+			f := cobraCmd.Flags().Lookup(memberKebab)
+			if f == nil {
+				allMutex = false
+				break
+			}
+			groups, hasAnno := f.Annotations["cobra_annotation_mutually_exclusive"]
+			if !hasAnno || len(groups) == 0 {
+				allMutex = false
+				break
+			}
+			covered := 0
+			for _, g := range groups {
+				for _, name := range strings.Split(g, " ") {
+					for _, other := range ag.Args {
+						otherKebab := strings.ReplaceAll(other, "_", "-")
+						if name == otherKebab && name != memberKebab {
+							covered++
+						}
+					}
+				}
+			}
+			if covered < len(ag.Args)-1 {
+				allMutex = false
+				break
+			}
+		}
+		if allMutex {
+			return "enforced"
+		}
+	}
+
+	if _, ok := knownGaps[key]; ok {
+		return "known_gap"
+	}
+	return "unknown"
+}
+
+// --- Unit tests for pure helpers ---
+
+// TestStaleFlagGapReason_Unit exercises the pure staleFlagGapReason function
+// with synthetic inputs.
+func TestStaleFlagGapReason_Unit(t *testing.T) {
+	classifications := map[string]commandClassification{
+		"sandbox/create":  {Status: statusImplemented},
+		"sandbox/delete":  {Status: statusImplemented},
+		"sandbox/resume":  {Status: statusUnimplemented, CardID: "MCS-1638"},
+		"sandbox/orphan":  {Status: statusImplemented},
+		"sandbox/nocobra": {Status: statusImplemented},
+	}
+
+	upstreamCmds := []upstreamTreeCmd{
+		{
+			Path: []string{"sandbox", "create"},
+			Name: "create",
+			Flags: []upstreamTreeFlag{
+				{Long: "name"},
+				{Long: "template"},
+				{Long: "verbose"},
+				{Long: "keep", Hidden: true},
+			},
+		},
+		{
+			Path: []string{"sandbox", "delete"},
+			Name: "delete",
+			Flags: []upstreamTreeFlag{
+				{Long: "force"},
+			},
+		},
+		{
+			Path: []string{"sandbox", "nocobra"},
+			Name: "nocobra",
+			Flags: []upstreamTreeFlag{
+				{Long: "flag"},
+			},
+		},
+	}
+
+	deleteCmd := &cobra.Command{Use: "delete"}
+	deleteCmd.Flags().Bool("force", false, "")
+
+	cobraTree := map[string]*cobra.Command{
+		"sandbox/create": {Use: "create"},
+		"sandbox/delete": deleteCmd,
+	}
+
+	globalFlags := map[string]bool{
+		"verbose": true,
+	}
+
+	tests := []struct {
+		name     string
+		cmdPath  string
+		flagLong string
+		wantMsg  string
+	}{
+		{
+			name:     "valid gap",
+			cmdPath:  "sandbox/create",
+			flagLong: "template",
+			wantMsg:  "",
+		},
+		{
+			name:     "command not classified",
+			cmdPath:  "sandbox/unknown",
+			flagLong: "foo",
+			wantMsg:  "command path not classified",
+		},
+		{
+			name:     "command not implemented",
+			cmdPath:  "sandbox/resume",
+			flagLong: "foo",
+			wantMsg:  "command not classified as implemented",
+		},
+		{
+			name:     "flag not in upstream",
+			cmdPath:  "sandbox/create",
+			flagLong: "nonexistent-flag",
+			wantMsg:  "flag not found in upstream command",
+		},
+		{
+			name:     "flag now registered (gap closed)",
+			cmdPath:  "sandbox/delete",
+			flagLong: "force",
+			wantMsg:  "flag now registered in cobra (gap closed)",
+		},
+		{
+			name:     "flag is upstream global",
+			cmdPath:  "sandbox/create",
+			flagLong: "verbose",
+			wantMsg:  "flag is an upstream global flag",
+		},
+		{
+			name:     "command not found in upstream tree",
+			cmdPath:  "sandbox/orphan",
+			flagLong: "foo",
+			wantMsg:  "command not found in upstream tree",
+		},
+		{
+			name:     "command not in cobra tree",
+			cmdPath:  "sandbox/nocobra",
+			flagLong: "flag",
+			wantMsg:  "command not in cobra tree",
+		},
+		{
+			name:     "flag is hidden upstream",
+			cmdPath:  "sandbox/create",
+			flagLong: "keep",
+			wantMsg:  "flag is hidden upstream (parity tests skip hidden flags)",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := staleFlagGapReason(tt.cmdPath, tt.flagLong, classifications, upstreamCmds, cobraTree, globalFlags)
+			if got != tt.wantMsg {
+				t.Errorf("staleFlagGapReason(%q, %q) = %q, want %q", tt.cmdPath, tt.flagLong, got, tt.wantMsg)
+			}
+		})
+	}
+}
+
+func TestDefaultsEquivalent(t *testing.T) {
+	tests := []struct {
+		upstream, cobra string
+		want            bool
+	}{
+		{"table", "table", true},
+		{"all", "[all]", true},
+		{"all", "[all,none]", false},
+		{"table", "", false},
+		{"x", "[x]", true},
+		{"", "", true},
+	}
+	for _, tt := range tests {
+		got := defaultsEquivalent(tt.upstream, tt.cobra)
+		if got != tt.want {
+			t.Errorf("defaultsEquivalent(%q, %q) = %v, want %v", tt.upstream, tt.cobra, got, tt.want)
+		}
+	}
+}
+
+// TestCheckArgsValidator_Unit exercises the pure checkArgsValidator function.
+func TestCheckArgsValidator_Unit(t *testing.T) {
+	tests := []struct {
+		name        string
+		args        cobra.PositionalArgs
+		positionals []parity.Positional
+		wantOK      bool
+	}{
+		{
+			name:        "NoArgs with upstream positionals → mismatch",
+			args:        cobra.NoArgs,
+			positionals: []parity.Positional{{Name: "name", Required: true}},
+			wantOK:      false,
+		},
+		{
+			name:        "ExactArgs(1) with 1 required → match",
+			args:        cobra.ExactArgs(1),
+			positionals: []parity.Positional{{Name: "name", Required: true}},
+			wantOK:      true,
+		},
+		{
+			name:        "MinimumNArgs(1) with variadic → match",
+			args:        cobra.MinimumNArgs(1),
+			positionals: []parity.Positional{{Name: "files", Required: true, Type: "Vec<String>"}},
+			wantOK:      true,
+		},
+		{
+			name:        "nil args → mismatch (no validator)",
+			args:        nil,
+			positionals: []parity.Positional{{Name: "name"}},
+			wantOK:      false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := &cobra.Command{Use: "test", Args: tt.args}
+			result := checkArgsValidator(cmd, tt.positionals)
+			if tt.wantOK && result != "" {
+				t.Errorf("expected match, got mismatch: %s", result)
+			}
+			if !tt.wantOK && result == "" {
+				t.Error("expected mismatch, got match")
+			}
+		})
+	}
+}
+
+// TestClassifyUpstreamDeclaration_Unit exercises the pure function with
+// synthetic cobra commands and maps.
+func TestClassifyUpstreamDeclaration_Unit(t *testing.T) {
+	mutexCmd := &cobra.Command{Use: "list"}
+	mutexCmd.Flags().Bool("ids", false, "")
+	mutexCmd.Flags().Bool("names", false, "")
+	mutexCmd.Flags().Bool("output", false, "")
+	mutexCmd.MarkFlagsMutuallyExclusive("ids", "names", "output")
+
+	reqCmd := &cobra.Command{Use: "add"}
+	reqCmd.Flags().String("oidc-client-id", "", "")
+	reqCmd.Flags().String("oidc-issuer", "", "")
+	reqCmd.MarkFlagsRequiredTogether("oidc-client-id", "oidc-issuer")
+
+	plainCmd := &cobra.Command{Use: "create"}
+	plainCmd.Flags().String("template", "", "")
+
+	cobraTree := map[string]*cobra.Command{
+		"sandbox/list":   mutexCmd,
+		"gateway/add":    reqCmd,
+		"sandbox/create": plainCmd,
+	}
+
+	knownGaps := map[string]string{
+		"sandbox/create/template": "MCS-1629",
+	}
+
+	enforcedMap := map[string]string{
+		"sandbox/delete/force": "TestSandboxDeleteForce",
+	}
+
+	tests := []struct {
+		name                string
+		cmdPath             string
+		flagLong            string
+		relatedFlags        []string
+		annotationKey       string
+		allUpstreamRequires map[string][]string
+		want                string
+	}{
+		{
+			name:          "enforced via cobra mutually-exclusive annotation",
+			cmdPath:       "sandbox/list",
+			flagLong:      "ids",
+			relatedFlags:  []string{"names", "output"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "enforced",
+		},
+		{
+			name:          "enforced via cobra required-together annotation",
+			cmdPath:       "gateway/add",
+			flagLong:      "oidc-client-id",
+			relatedFlags:  []string{"oidc_issuer"},
+			annotationKey: "cobra_annotation_required_if_others_set",
+			want:          "enforced",
+		},
+		{
+			name:          "enforced via explicit map",
+			cmdPath:       "sandbox/delete",
+			flagLong:      "force",
+			relatedFlags:  []string{"name"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "enforced",
+		},
+		{
+			name:          "known gap",
+			cmdPath:       "sandbox/create",
+			flagLong:      "template",
+			relatedFlags:  []string{"from"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "known_gap",
+		},
+		{
+			name:          "unknown declaration",
+			cmdPath:       "sandbox/create",
+			flagLong:      "upload",
+			relatedFlags:  []string{"command"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "unknown",
+		},
+		{
+			name:          "flag not on cobra command",
+			cmdPath:       "sandbox/list",
+			flagLong:      "nonexistent",
+			relatedFlags:  []string{"other"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "unknown",
+		},
+		{
+			name:          "command not in cobra tree",
+			cmdPath:       "sandbox/nonexistent",
+			flagLong:      "flag",
+			relatedFlags:  []string{"other"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "unknown",
+		},
+		{
+			name:          "annotation present but related flag not covered",
+			cmdPath:       "sandbox/list",
+			flagLong:      "ids",
+			relatedFlags:  []string{"names", "unknown-flag"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "unknown",
+		},
+		{
+			name:          "one-directional requires not enforced by bidirectional cobra",
+			cmdPath:       "gateway/add",
+			flagLong:      "oidc-client-id",
+			relatedFlags:  []string{"oidc_issuer"},
+			annotationKey: "cobra_annotation_required_if_others_set",
+			allUpstreamRequires: map[string][]string{
+				"oidc-client-id": {"oidc_issuer"},
+			},
+			want: "unknown",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := classifyUpstreamDeclaration(
+				tt.cmdPath, tt.flagLong, tt.relatedFlags, tt.annotationKey,
+				cobraTree, knownGaps, enforcedMap, tt.allUpstreamRequires,
+			)
+			if got != tt.want {
+				t.Errorf("classifyUpstreamDeclaration(%q, %q) = %q, want %q",
+					tt.cmdPath, tt.flagLong, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestEnforcedMaps_TestFunctionsExist verifies that every test function name
+// referenced in enforcedConflicts and enforcedRequires actually exists in the
+// internal/cli package test files.
+func TestEnforcedMaps_TestFunctionsExist(t *testing.T) {
+	fset := token.NewFileSet()
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatalf("reading directory: %v", err)
+	}
+
+	testFuncs := map[string]bool{}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, entry.Name(), nil, 0)
+		if err != nil {
+			t.Fatalf("parsing %s: %v", entry.Name(), err)
+		}
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			if strings.HasPrefix(fn.Name.Name, "Test") {
+				testFuncs[fn.Name.Name] = true
+			}
+		}
+	}
+
+	for key, testName := range enforcedConflicts {
+		if !testFuncs[testName] {
+			t.Errorf("enforcedConflicts[%q] references test %q which does not exist in internal/cli", key, testName)
+		}
+	}
+	for key, testName := range enforcedRequires {
+		if !testFuncs[testName] {
+			t.Errorf("enforcedRequires[%q] references test %q which does not exist in internal/cli", key, testName)
+		}
+	}
+}
+
+// TestClassifyArgGroup_Unit exercises classifyArgGroup with synthetic inputs.
+func TestClassifyArgGroup_Unit(t *testing.T) {
+	mutexCmd := &cobra.Command{Use: "create"}
+	mutexCmd.Flags().Bool("from-gcloud-adc", false, "")
+	mutexCmd.Flags().Bool("credential", false, "")
+	mutexCmd.MarkFlagsMutuallyExclusive("from-gcloud-adc", "credential")
+
+	cobraTree := map[string]*cobra.Command{
+		"provider/create": mutexCmd,
+	}
+
+	tests := []struct {
+		name    string
+		cmdPath string
+		ag      parity.ArgGroup
+		want    string
+	}{
+		{
+			name:    "mutual-exclusive group enforced by cobra",
+			cmdPath: "provider/create",
+			ag: parity.ArgGroup{
+				Name:     "cred_source",
+				Args:     []string{"from-gcloud-adc", "credential"},
+				Multiple: false,
+			},
+			want: "enforced",
+		},
+		{
+			name:    "known gap",
+			cmdPath: "provider/create",
+			ag: parity.ArgGroup{
+				Name:     "cred_source",
+				Args:     []string{"from-gcloud-adc", "credential", "missing-flag"},
+				Multiple: false,
+			},
+			want: "known_gap",
+		},
+		{
+			name:    "unknown — command not in cobra tree",
+			cmdPath: "sandbox/unknown",
+			ag: parity.ArgGroup{
+				Name: "test",
+				Args: []string{"a", "b"},
+			},
+			want: "unknown",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := classifyArgGroup(tt.cmdPath, tt.ag, cobraTree, knownArgGroupGaps)
+			if got != tt.want {
+				t.Errorf("classifyArgGroup(%q, %q) = %q, want %q", tt.cmdPath, tt.ag.Name, got, tt.want)
+			}
+		})
+	}
+}
