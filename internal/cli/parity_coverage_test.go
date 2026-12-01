@@ -279,22 +279,7 @@ func TestParityTree_CobraFlagsAreDocumented(t *testing.T) {
 		}
 
 		upFlags := upstreamFlagsByCmd[path]
-
-		segments := strings.Split(path, "/")
-		extFlags := map[string]bool{}
-		keysToTry := []string{
-			segments[len(segments)-1],
-			strings.Join(segments, " "),
-			path,
-		}
-		if len(segments) > 2 {
-			keysToTry = append(keysToTry, strings.Join(segments[len(segments)-2:], " "))
-		}
-		for _, tryKey := range keysToTry {
-			for k, v := range extensionFlags[tryKey] {
-				extFlags[k] = v
-			}
-		}
+		extFlags := extensionFlagsFor(path, extensionFlags)
 
 		cobraCmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
 			if f.Name == "help" {

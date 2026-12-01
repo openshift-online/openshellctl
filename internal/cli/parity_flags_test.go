@@ -29,7 +29,7 @@ func actualFlagNames(cmd *cobra.Command) map[string]bool {
 // documentedFlagNames returns the set of local (non-global) flag long-names
 // documented for the given command path across upstream CLI JSON and
 // extensions JSON.
-func documentedFlagNames(t *testing.T, cmdPath string, subcommandKey string) map[string]bool {
+func documentedFlagNames(t *testing.T, cmdPath string) map[string]bool {
 	t.Helper()
 	names := map[string]bool{}
 
@@ -44,7 +44,7 @@ func documentedFlagNames(t *testing.T, cmdPath string, subcommandKey string) map
 	}
 
 	extDoc := loadExtensionSubcommands(t)
-	for _, f := range extDoc[subcommandKey] {
+	for _, f := range extDoc[cmdPath] {
 		names[f.Long] = true
 	}
 
@@ -87,7 +87,7 @@ func TestParity_CreateFlagsFullyDocumented(t *testing.T) {
 		t.Fatal("sandbox create command missing")
 	}
 
-	documented := documentedFlagNames(t, "sandbox/create", "create")
+	documented := documentedFlagNames(t, "sandbox/create")
 	actual := actualFlagNames(create)
 
 	for name := range actual {

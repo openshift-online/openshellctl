@@ -93,6 +93,39 @@ func loadExtensionCommands(t *testing.T) map[string]bool {
 	return m
 }
 
+// extensionFlagsFor returns the extension flag set for exactly the given
+// command path. No bare-segment fallback, no space-separated form.
+func extensionFlagsFor(path string, byCommand map[string]map[string]bool) map[string]bool {
+	return byCommand[path]
+}
+
+// parseExtensionSubcommands parses the "subcommands" section of the
+// extensions JSON and returns a map of command-path → set of extension flag
+// long names. A malformed entry causes an error naming the offending key.
+func parseExtensionSubcommands(data []byte) (map[string]map[string]bool, error) {
+	var raw struct {
+		Subcommands map[string]json.RawMessage `json:"subcommands"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, fmt.Errorf("parsing document: %w", err)
+	}
+	result := make(map[string]map[string]bool, len(raw.Subcommands))
+	for cmd, flagsJSON := range raw.Subcommands {
+		var entries []struct {
+			Long string `json:"long"`
+		}
+		if err := json.Unmarshal(flagsJSON, &entries); err != nil {
+			return nil, fmt.Errorf("subcommands key %q: %w", cmd, err)
+		}
+		m := make(map[string]bool, len(entries))
+		for _, e := range entries {
+			m[e.Long] = true
+		}
+		result[cmd] = m
+	}
+	return result, nil
+}
+
 // loadExtensionFlagsByCommand returns a map of "command-path" → set of
 // extension flag long names from the openshellctl_extensions.json
 // "subcommands" and "persistent_flags" sections.
@@ -103,7 +136,6 @@ func loadExtensionFlagsByCommand(t *testing.T) map[string]map[string]bool {
 		t.Fatalf("reading openshellctl_extensions.json: %v", err)
 	}
 	var raw struct {
-		Subcommands     map[string]json.RawMessage `json:"subcommands"`
 		PersistentFlags struct {
 			OpenshellctlOnly []struct {
 				Long string `json:"long"`
@@ -114,27 +146,17 @@ func loadExtensionFlagsByCommand(t *testing.T) map[string]map[string]bool {
 		t.Fatalf("parsing openshellctl_extensions.json: %v", err)
 	}
 
-	result := map[string]map[string]bool{}
+	result, err := parseExtensionSubcommands(data)
+	if err != nil {
+		t.Fatalf("parsing extension subcommands: %v", err)
+	}
 
-	persistentOnly := map[string]bool{}
+	persistentOnly := make(map[string]bool, len(raw.PersistentFlags.OpenshellctlOnly))
 	for _, pf := range raw.PersistentFlags.OpenshellctlOnly {
 		persistentOnly[pf.Long] = true
 	}
 	result["__persistent__"] = persistentOnly
 
-	for cmd, flags := range raw.Subcommands {
-		var entries []struct {
-			Long string `json:"long"`
-		}
-		if err := json.Unmarshal(flags, &entries); err != nil {
-			continue
-		}
-		m := map[string]bool{}
-		for _, e := range entries {
-			m[e.Long] = true
-		}
-		result[cmd] = m
-	}
 	return result
 }
 
