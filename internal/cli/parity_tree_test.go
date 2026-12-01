@@ -9,45 +9,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/openshift-online/openshellctl/internal/parity"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
 
-// upstreamCLITree is the JSON schema produced by hack/parity/extract/.
-type upstreamCLITree struct {
-	Tag         string             `json:"tag"`
-	GlobalFlags []upstreamTreeFlag `json:"global_flags"`
-	Commands    []upstreamTreeCmd  `json:"commands"`
-}
-
-type upstreamTreeCmd struct {
-	Path        []string           `json:"path"`
-	Name        string             `json:"name"`
-	Aliases     []string           `json:"aliases"`
-	Hidden      bool               `json:"hidden"`
-	Positionals []upstreamTreePos  `json:"positionals"`
-	Flags       []upstreamTreeFlag `json:"flags"`
-	Children    []upstreamTreeCmd  `json:"children"`
-}
-
-type upstreamTreeFlag struct {
-	Name          string   `json:"name"`
-	Long          string   `json:"long"`
-	Short         string   `json:"short"`
-	Type          string   `json:"type"`
-	Default       string   `json:"default"`
-	Env           string   `json:"env"`
-	ConflictsWith []string `json:"conflicts_with"`
-	Requires      []string `json:"requires"`
-	Hidden        bool     `json:"hidden"`
-	ValueEnum     bool     `json:"value_enum"`
-}
-
-type upstreamTreePos struct {
-	Name string `json:"name"`
-	Type string `json:"type"`
-	Last bool   `json:"last"`
-}
+type upstreamCLITree = parity.CLITree
+type upstreamTreeCmd = parity.CommandDef
+type upstreamTreeFlag = parity.Flag
+type upstreamTreePos = parity.Positional
 
 // commandClassification is the status of an upstream command in openshellctl.
 type commandClassification struct {
