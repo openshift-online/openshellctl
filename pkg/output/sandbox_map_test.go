@@ -522,8 +522,48 @@ func TestSandboxMap(t *testing.T) {
 				if wt["name"] != "my-template" {
 					t.Errorf("name = %v", wt["name"])
 				}
-				if wt["resource_version"] != float64(42) {
-					t.Errorf("resource_version = %v, want 42", wt["resource_version"])
+				if wt["resource_version"] != "42" {
+					t.Errorf("resource_version = %v (%T), want string 42", wt["resource_version"], wt["resource_version"])
+				}
+			},
+		},
+		{
+			name: "workload_template_provenance_non_numeric",
+			sandbox: &types.Sandbox{
+				ID: "sb-wt2", Name: "wt2", Workspace: "w",
+				CreatedFromWorkloadTemplate: &types.SandboxWorkloadTemplateProvenance{
+					Name:            "tmpl-abc",
+					ResourceVersion: "abc",
+				},
+				Status: types.SandboxStatus{Phase: types.SandboxReady},
+			},
+			check: func(t *testing.T, got map[string]any, _ []byte) {
+				wt, ok := got["created_from_workload_template"].(map[string]any)
+				if !ok {
+					t.Fatalf("created_from_workload_template = %v", got["created_from_workload_template"])
+				}
+				if wt["resource_version"] != "abc" {
+					t.Errorf("resource_version = %v (%T), want string abc", wt["resource_version"], wt["resource_version"])
+				}
+			},
+		},
+		{
+			name: "workload_template_provenance_empty",
+			sandbox: &types.Sandbox{
+				ID: "sb-wt3", Name: "wt3", Workspace: "w",
+				CreatedFromWorkloadTemplate: &types.SandboxWorkloadTemplateProvenance{
+					Name:            "tmpl-empty",
+					ResourceVersion: "",
+				},
+				Status: types.SandboxStatus{Phase: types.SandboxReady},
+			},
+			check: func(t *testing.T, got map[string]any, _ []byte) {
+				wt, ok := got["created_from_workload_template"].(map[string]any)
+				if !ok {
+					t.Fatalf("created_from_workload_template = %v", got["created_from_workload_template"])
+				}
+				if wt["resource_version"] != "" {
+					t.Errorf("resource_version = %v (%T), want empty string", wt["resource_version"], wt["resource_version"])
 				}
 			},
 		},
