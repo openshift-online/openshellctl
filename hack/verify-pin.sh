@@ -40,9 +40,16 @@ fi
 echo "verify-pin: sdk-go pinned to ${sdk_tag} (${sdk_commit})"
 
 # Cross-check: OpenShell tag and sdk-go tag should track the same release.
+# Set VERIFY_PIN_ALLOW_TAG_DIVERGENCE=1 for a deliberate, documented divergence.
 if [[ "${pin_tag}" != "${sdk_tag}" ]]; then
-  echo "verify-pin: WARNING: OpenShell tag ${pin_tag} differs from sdk-go tag ${sdk_tag}" >&2
-  echo "verify-pin: (the two are expected to track the same release)" >&2
+  if [[ "${VERIFY_PIN_ALLOW_TAG_DIVERGENCE:-0}" == "1" ]]; then
+    echo "verify-pin: OpenShell tag ${pin_tag} differs from sdk-go tag ${sdk_tag} (divergence allowed by VERIFY_PIN_ALLOW_TAG_DIVERGENCE=1)" >&2
+  else
+    echo "verify-pin: ERROR: OpenShell tag ${pin_tag} differs from sdk-go tag ${sdk_tag}" >&2
+    echo "verify-pin: (the two are expected to track the same release)" >&2
+    echo "verify-pin: set VERIFY_PIN_ALLOW_TAG_DIVERGENCE=1 to override for a deliberate divergence" >&2
+    exit 1
+  fi
 fi
 
 # 0. The compiled-in default pin must match the pin file.
