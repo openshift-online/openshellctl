@@ -56,12 +56,13 @@ if [[ ! -f "${json}" ]]; then
 fi
 
 tmpfile="$(mktemp)"
-trap 'rm -f "${tmpfile}"' EXIT
+tmperr="$(mktemp)"
+trap 'rm -f "${tmpfile}" "${tmperr}"' EXIT
 
 echo "verify-parity: extracting CLI tree from ${src} (tag ${pin_tag})..."
-if ! (cd "${repo_root}" && go run ./hack/parity/extract/ --tag "${pin_tag}" "${src}") > "${tmpfile}" 2>&1; then
+if ! (cd "${repo_root}" && go run ./hack/parity/extract/ --tag "${pin_tag}" "${src}") > "${tmpfile}" 2>"${tmperr}"; then
   echo "verify-parity: extractor failed — go run ./hack/parity/extract/ exited non-zero" >&2
-  cat "${tmpfile}" >&2
+  cat "${tmperr}" >&2
   exit 1
 fi
 
