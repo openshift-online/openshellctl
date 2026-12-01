@@ -721,10 +721,15 @@ func fieldToFlag(f parsedField) Flag {
 
 	attrs := f.argAttrs
 
-	// Long name
+	hasExplicitLong := containsAttrKey(attrs, "long")
+	hasShort := containsAttrKey(attrs, "short")
+
+	// Long name: only derive from field name when long is explicitly present
+	// or when neither short nor long are specified (clap's default). A field
+	// with only short and no long is short-only.
 	if longVal := extractAttrStringValue(attrs, "long"); longVal != "" {
 		flag.Long = longVal
-	} else {
+	} else if hasExplicitLong || !hasShort {
 		flag.Long = snakeToKebab(f.name)
 	}
 

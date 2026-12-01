@@ -565,6 +565,65 @@ func TestParse_V0110_CommandLevelArgGroup(t *testing.T) {
 	}
 }
 
+func TestParse_ShortOnlyFlag_NoInventedLong(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Logs {
+        #[arg(short, default_value_t = 200)]
+        n: u32,
+        #[arg(long)]
+        tail: bool,
+    },
+}
+`
+	tree := Parse(src, "test")
+	logs := findCommand(tree.Commands, []string{"logs"})
+	if logs == nil {
+		t.Fatal("logs command not found")
+	}
+	for _, f := range logs.Flags {
+		if f.Name == "n" {
+			if f.Long != "" {
+				t.Errorf("flag n: Long = %q, want empty (short-only flag)", f.Long)
+			}
+			if f.Short != "n" {
+				t.Errorf("flag n: Short = %q, want \"n\"", f.Short)
+			}
+			return
+		}
+	}
+	t.Error("flag n not found in logs")
+}
+
+func TestParse_V0110_LogsNFlag_ShortOnly(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	logs := findCommand(tree.Commands, []string{"logs"})
+	if logs == nil {
+		t.Fatal("logs command not found")
+	}
+
+	for _, f := range logs.Flags {
+		if f.Name == "n" {
+			if f.Long != "" {
+				t.Errorf("logs flag n: Long = %q, want empty (short-only)", f.Long)
+			}
+			if f.Short != "n" {
+				t.Errorf("logs flag n: Short = %q, want \"n\"", f.Short)
+			}
+			return
+		}
+	}
+	t.Error("logs flag n not found")
+}
+
 func TestExtractTupleType(t *testing.T) {
 	tests := []struct {
 		in, want string

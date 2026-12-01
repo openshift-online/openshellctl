@@ -1221,7 +1221,7 @@
       "flags": [
         {
           "name": "n",
-          "long": "n",
+          "long": "",
           "short": "n",
           "type": "u32",
           "default": "200"
