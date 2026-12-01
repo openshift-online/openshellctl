@@ -2,6 +2,9 @@ package cli
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"strings"
 	"testing"
@@ -839,13 +842,253 @@ var knownConflictGaps = map[string]string{
 	"gateway/add/oidc-issuer":             "MCS-1715",
 }
 
+// enforcedConflicts lists upstream conflicts_with declarations that are
+// enforced by hand-written RunE validation (not cobra annotations). Keyed
+// by "command/flag" → test function name that proves the enforcement.
+//
+//nolint:gochecknoglobals // test classification data
+var enforcedConflicts = map[string]string{}
+
+// enforcedRequires lists upstream requires declarations that are enforced
+// by hand-written RunE validation (not cobra annotations). Keyed by
+// "command/flag" → test function name that proves the enforcement.
+//
+//nolint:gochecknoglobals // test classification data
+var enforcedRequires = map[string]string{}
+
+// classifyUpstreamDeclaration decides whether a single upstream
+// conflicts_with or requires declaration is enforced, a known gap, or
+// unknown. It is a pure function for table-testing.
+//
+// relatedFlags uses upstream (clap) naming: underscores for multi-word
+// flags. The function converts to cobra-style hyphens when checking
+// annotations.
+func classifyUpstreamDeclaration(
+	cmdPath, flagLong string,
+	relatedFlags []string,
+	annotationKey string,
+	cobraTree map[string]*cobra.Command,
+	knownGaps map[string]string,
+	enforcedMap map[string]string,
+) string {
+	key := cmdPath + "/" + flagLong
+
+	if _, ok := enforcedMap[key]; ok {
+		return "enforced"
+	}
+
+	if cobraCmd, ok := cobraTree[cmdPath]; ok {
+		f := cobraCmd.Flags().Lookup(flagLong)
+		if f == nil {
+			if inh := cobraCmd.InheritedFlags(); inh != nil {
+				f = inh.Lookup(flagLong)
+			}
+		}
+		if f != nil {
+			if groups, ok := f.Annotations[annotationKey]; ok && len(groups) > 0 {
+				allCovered := true
+				for _, rel := range relatedFlags {
+					cobraRel := strings.ReplaceAll(rel, "_", "-")
+					covered := false
+					for _, group := range groups {
+						for _, name := range strings.Split(group, " ") {
+							if name == cobraRel {
+								covered = true
+								break
+							}
+						}
+						if covered {
+							break
+						}
+					}
+					if !covered {
+						allCovered = false
+						break
+					}
+				}
+				if allCovered {
+					return "enforced"
+				}
+			}
+		}
+	}
+
+	if _, ok := knownGaps[key]; ok {
+		return "known_gap"
+	}
+
+	return "unknown"
+}
+
+// TestClassifyUpstreamDeclaration_Unit exercises the pure function with
+// synthetic cobra commands and maps.
+func TestClassifyUpstreamDeclaration_Unit(t *testing.T) {
+	mutexCmd := &cobra.Command{Use: "list"}
+	mutexCmd.Flags().Bool("ids", false, "")
+	mutexCmd.Flags().Bool("names", false, "")
+	mutexCmd.Flags().Bool("output", false, "")
+	mutexCmd.MarkFlagsMutuallyExclusive("ids", "names", "output")
+
+	reqCmd := &cobra.Command{Use: "add"}
+	reqCmd.Flags().String("oidc-client-id", "", "")
+	reqCmd.Flags().String("oidc-issuer", "", "")
+	reqCmd.MarkFlagsRequiredTogether("oidc-client-id", "oidc-issuer")
+
+	plainCmd := &cobra.Command{Use: "create"}
+	plainCmd.Flags().String("template", "", "")
+
+	cobraTree := map[string]*cobra.Command{
+		"sandbox/list":   mutexCmd,
+		"gateway/add":    reqCmd,
+		"sandbox/create": plainCmd,
+	}
+
+	knownGaps := map[string]string{
+		"sandbox/create/template": "MCS-1629",
+	}
+
+	enforcedMap := map[string]string{
+		"sandbox/delete/force": "TestSandboxDeleteForce",
+	}
+
+	tests := []struct {
+		name          string
+		cmdPath       string
+		flagLong      string
+		relatedFlags  []string
+		annotationKey string
+		want          string
+	}{
+		{
+			name:          "enforced via cobra mutually-exclusive annotation",
+			cmdPath:       "sandbox/list",
+			flagLong:      "ids",
+			relatedFlags:  []string{"names", "output"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "enforced",
+		},
+		{
+			name:          "enforced via cobra required-together annotation",
+			cmdPath:       "gateway/add",
+			flagLong:      "oidc-client-id",
+			relatedFlags:  []string{"oidc_issuer"},
+			annotationKey: "cobra_annotation_required_if_others_set",
+			want:          "enforced",
+		},
+		{
+			name:          "enforced via explicit map",
+			cmdPath:       "sandbox/delete",
+			flagLong:      "force",
+			relatedFlags:  []string{"name"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "enforced",
+		},
+		{
+			name:          "known gap",
+			cmdPath:       "sandbox/create",
+			flagLong:      "template",
+			relatedFlags:  []string{"from"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "known_gap",
+		},
+		{
+			name:          "unknown declaration",
+			cmdPath:       "sandbox/create",
+			flagLong:      "upload",
+			relatedFlags:  []string{"command"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "unknown",
+		},
+		{
+			name:          "flag not on cobra command",
+			cmdPath:       "sandbox/list",
+			flagLong:      "nonexistent",
+			relatedFlags:  []string{"other"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "unknown",
+		},
+		{
+			name:          "command not in cobra tree",
+			cmdPath:       "sandbox/nonexistent",
+			flagLong:      "flag",
+			relatedFlags:  []string{"other"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "unknown",
+		},
+		{
+			name:          "annotation present but related flag not covered",
+			cmdPath:       "sandbox/list",
+			flagLong:      "ids",
+			relatedFlags:  []string{"names", "unknown-flag"},
+			annotationKey: "cobra_annotation_mutually_exclusive",
+			want:          "unknown",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := classifyUpstreamDeclaration(
+				tt.cmdPath, tt.flagLong, tt.relatedFlags, tt.annotationKey,
+				cobraTree, knownGaps, enforcedMap,
+			)
+			if got != tt.want {
+				t.Errorf("classifyUpstreamDeclaration(%q, %q) = %q, want %q",
+					tt.cmdPath, tt.flagLong, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestEnforcedMaps_TestFunctionsExist verifies that every test function name
+// referenced in enforcedConflicts and enforcedRequires actually exists in the
+// internal/cli package test files.
+func TestEnforcedMaps_TestFunctionsExist(t *testing.T) {
+	fset := token.NewFileSet()
+	pkgs, err := parser.ParseDir(fset, ".", func(fi os.FileInfo) bool {
+		return strings.HasSuffix(fi.Name(), "_test.go")
+	}, 0)
+	if err != nil {
+		t.Fatalf("parsing test files: %v", err)
+	}
+
+	testFuncs := map[string]bool{}
+	for _, pkg := range pkgs {
+		for _, file := range pkg.Files {
+			for _, decl := range file.Decls {
+				fn, ok := decl.(*ast.FuncDecl)
+				if !ok {
+					continue
+				}
+				if strings.HasPrefix(fn.Name.Name, "Test") {
+					testFuncs[fn.Name.Name] = true
+				}
+			}
+		}
+	}
+
+	for key, testName := range enforcedConflicts {
+		if !testFuncs[testName] {
+			t.Errorf("enforcedConflicts[%q] references test %q which does not exist in internal/cli", key, testName)
+		}
+	}
+	for key, testName := range enforcedRequires {
+		if !testFuncs[testName] {
+			t.Errorf("enforcedRequires[%q] references test %q which does not exist in internal/cli", key, testName)
+		}
+	}
+}
+
 // TestParityTree_ImplementedFlagConflicts checks that upstream conflicts_with
 // relationships on implemented commands are either enforced via cobra
 // annotations or tracked in knownConflictGaps.
 func TestParityTree_ImplementedFlagConflicts(t *testing.T) {
 	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
 
-	var known, unknown int
+	var enforced, known, unknown int
 	for path, class := range upstreamCommandClassifications {
 		if class.Status != "implemented" {
 			continue
@@ -859,16 +1102,25 @@ func TestParityTree_ImplementedFlagConflicts(t *testing.T) {
 				continue
 			}
 			key := path + "/" + uf.Long
-			if cardID, ok := knownConflictGaps[key]; ok {
+			status := classifyUpstreamDeclaration(
+				path, uf.Long, uf.ConflictsWith,
+				"cobra_annotation_mutually_exclusive",
+				cobraTree, knownConflictGaps, enforcedConflicts,
+			)
+			switch status {
+			case "enforced":
+				enforced++
+			case "known_gap":
+				cardID := knownConflictGaps[key]
 				t.Logf("command %q flag --%s: upstream conflicts_with %v (tracked by %s)", path, uf.Long, uf.ConflictsWith, cardID)
 				known++
-			} else {
+			default:
 				t.Errorf("command %q flag --%s: upstream conflicts_with %v — add to knownConflictGaps or enforce it", path, uf.Long, uf.ConflictsWith)
 				unknown++
 			}
 		}
 	}
-	t.Logf("Conflict parity: %d known gaps, %d unknown gaps", known, unknown)
+	t.Logf("Conflict parity: %d enforced, %d known gaps, %d unknown gaps", enforced, known, unknown)
 }
 
 // knownRequiresGaps lists upstream requires declarations that are not yet
@@ -889,8 +1141,12 @@ var knownRequiresGaps = map[string]string{
 // annotations or tracked in knownRequiresGaps.
 func TestParityTree_ImplementedFlagRequires(t *testing.T) {
 	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
 
-	var known, unknown int
+	var enforced, known, unknown int
 	for path, class := range upstreamCommandClassifications {
 		if class.Status != "implemented" {
 			continue
@@ -904,16 +1160,25 @@ func TestParityTree_ImplementedFlagRequires(t *testing.T) {
 				continue
 			}
 			key := path + "/" + uf.Long
-			if cardID, ok := knownRequiresGaps[key]; ok {
+			status := classifyUpstreamDeclaration(
+				path, uf.Long, uf.Requires,
+				"cobra_annotation_required_if_others_set",
+				cobraTree, knownRequiresGaps, enforcedRequires,
+			)
+			switch status {
+			case "enforced":
+				enforced++
+			case "known_gap":
+				cardID := knownRequiresGaps[key]
 				t.Logf("command %q flag --%s: upstream requires %v (tracked by %s)", path, uf.Long, uf.Requires, cardID)
 				known++
-			} else {
+			default:
 				t.Errorf("command %q flag --%s: upstream requires %v — add to knownRequiresGaps or enforce it", path, uf.Long, uf.Requires)
 				unknown++
 			}
 		}
 	}
-	t.Logf("Requires parity: %d known gaps, %d unknown gaps", known, unknown)
+	t.Logf("Requires parity: %d enforced, %d known gaps, %d unknown gaps", enforced, known, unknown)
 }
 
 // knownDefaultGaps lists upstream default-value mismatches that are not yet
@@ -993,4 +1258,300 @@ func TestParityTree_ImplementedFlagDefaults(t *testing.T) {
 		}
 	}
 	t.Logf("Default parity: %d match, %d known gaps, %d unknown gaps", matched, known, unknown)
+}
+
+// TestParityTree_NoStaleKnownConflictGaps ensures every knownConflictGaps
+// entry still corresponds to a real upstream conflicts_with declaration on
+// an implemented command and has not been enforced.
+func TestParityTree_NoStaleKnownConflictGaps(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	for key, cardID := range knownConflictGaps {
+		parts := strings.SplitN(key, "/", -1)
+		flagLong := parts[len(parts)-1]
+		cmdPath := strings.Join(parts[:len(parts)-1], "/")
+
+		class, ok := upstreamCommandClassifications[cmdPath]
+		if !ok {
+			t.Errorf("knownConflictGaps[%q] (card %s): command path not classified — stale entry", key, cardID)
+			continue
+		}
+		if class.Status != "implemented" {
+			t.Errorf("knownConflictGaps[%q] (card %s): command not classified as implemented — stale entry", key, cardID)
+			continue
+		}
+
+		upstream := findUpstreamLeaf(tree.Commands, cmdPath)
+		if upstream == nil {
+			t.Errorf("knownConflictGaps[%q] (card %s): command not found in upstream tree — stale entry", key, cardID)
+			continue
+		}
+
+		var conflictsWith []string
+		found := false
+		for _, uf := range upstream.Flags {
+			if uf.Long == flagLong {
+				found = true
+				conflictsWith = uf.ConflictsWith
+				break
+			}
+		}
+		if !found {
+			t.Errorf("knownConflictGaps[%q] (card %s): flag not found in upstream command — stale entry", key, cardID)
+			continue
+		}
+		if len(conflictsWith) == 0 {
+			t.Errorf("knownConflictGaps[%q] (card %s): upstream flag no longer declares conflicts_with — stale entry", key, cardID)
+			continue
+		}
+
+		status := classifyUpstreamDeclaration(
+			cmdPath, flagLong, conflictsWith,
+			"cobra_annotation_mutually_exclusive",
+			cobraTree, nil, enforcedConflicts,
+		)
+		if status == "enforced" {
+			t.Errorf("knownConflictGaps[%q] (card %s): conflict now enforced — remove from gap map", key, cardID)
+		}
+	}
+}
+
+// TestParityTree_NoStaleKnownRequiresGaps ensures every knownRequiresGaps
+// entry still corresponds to a real upstream requires declaration on an
+// implemented command and has not been enforced.
+func TestParityTree_NoStaleKnownRequiresGaps(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	for key, cardID := range knownRequiresGaps {
+		parts := strings.SplitN(key, "/", -1)
+		flagLong := parts[len(parts)-1]
+		cmdPath := strings.Join(parts[:len(parts)-1], "/")
+
+		class, ok := upstreamCommandClassifications[cmdPath]
+		if !ok {
+			t.Errorf("knownRequiresGaps[%q] (card %s): command path not classified — stale entry", key, cardID)
+			continue
+		}
+		if class.Status != "implemented" {
+			t.Errorf("knownRequiresGaps[%q] (card %s): command not classified as implemented — stale entry", key, cardID)
+			continue
+		}
+
+		upstream := findUpstreamLeaf(tree.Commands, cmdPath)
+		if upstream == nil {
+			t.Errorf("knownRequiresGaps[%q] (card %s): command not found in upstream tree — stale entry", key, cardID)
+			continue
+		}
+
+		var requires []string
+		found := false
+		for _, uf := range upstream.Flags {
+			if uf.Long == flagLong {
+				found = true
+				requires = uf.Requires
+				break
+			}
+		}
+		if !found {
+			t.Errorf("knownRequiresGaps[%q] (card %s): flag not found in upstream command — stale entry", key, cardID)
+			continue
+		}
+		if len(requires) == 0 {
+			t.Errorf("knownRequiresGaps[%q] (card %s): upstream flag no longer declares requires — stale entry", key, cardID)
+			continue
+		}
+
+		status := classifyUpstreamDeclaration(
+			cmdPath, flagLong, requires,
+			"cobra_annotation_required_if_others_set",
+			cobraTree, nil, enforcedRequires,
+		)
+		if status == "enforced" {
+			t.Errorf("knownRequiresGaps[%q] (card %s): requires now enforced — remove from gap map", key, cardID)
+		}
+	}
+}
+
+// TestParityTree_NoStaleKnownDefaultGaps ensures every knownDefaultGaps entry
+// still corresponds to a real upstream default mismatch on an implemented
+// command.
+func TestParityTree_NoStaleKnownDefaultGaps(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	globalFlags := map[string]bool{}
+	for _, gf := range tree.GlobalFlags {
+		if gf.Long != "" {
+			globalFlags[gf.Long] = true
+		}
+	}
+
+	for key, cardID := range knownDefaultGaps {
+		parts := strings.SplitN(key, "/", -1)
+		flagLong := parts[len(parts)-1]
+		cmdPath := strings.Join(parts[:len(parts)-1], "/")
+
+		class, ok := upstreamCommandClassifications[cmdPath]
+		if !ok {
+			t.Errorf("knownDefaultGaps[%q] (card %s): command path not classified — stale entry", key, cardID)
+			continue
+		}
+		if class.Status != "implemented" {
+			t.Errorf("knownDefaultGaps[%q] (card %s): command not classified as implemented — stale entry", key, cardID)
+			continue
+		}
+
+		upstream := findUpstreamLeaf(tree.Commands, cmdPath)
+		if upstream == nil {
+			t.Errorf("knownDefaultGaps[%q] (card %s): command not found in upstream tree — stale entry", key, cardID)
+			continue
+		}
+
+		var upstreamDefault string
+		found := false
+		for _, uf := range upstream.Flags {
+			if uf.Long == flagLong {
+				found = true
+				upstreamDefault = uf.Default
+				break
+			}
+		}
+		if !found {
+			t.Errorf("knownDefaultGaps[%q] (card %s): flag not found in upstream command — stale entry", key, cardID)
+			continue
+		}
+
+		cobraCmd, ok := cobraTree[cmdPath]
+		if !ok {
+			t.Errorf("knownDefaultGaps[%q] (card %s): command not in cobra tree — stale entry", key, cardID)
+			continue
+		}
+		f := cobraCmd.Flags().Lookup(flagLong)
+		if f == nil {
+			continue
+		}
+		if defaultsEquivalent(upstreamDefault, f.DefValue) {
+			t.Errorf("knownDefaultGaps[%q] (card %s): defaults now match (upstream=%q, cobra=%q) — remove from gap map", key, cardID, upstreamDefault, f.DefValue)
+		}
+	}
+}
+
+// TestParityTree_NoStaleKnownShortFlagGaps ensures every knownShortFlagGaps
+// entry still corresponds to a real upstream short-flag mismatch on an
+// implemented command.
+func TestParityTree_NoStaleKnownShortFlagGaps(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	globalFlags := map[string]bool{}
+	for _, gf := range tree.GlobalFlags {
+		if gf.Long != "" {
+			globalFlags[gf.Long] = true
+		}
+	}
+
+	for key, cardID := range knownShortFlagGaps {
+		parts := strings.SplitN(key, "/", -1)
+		flagLong := parts[len(parts)-1]
+		cmdPath := strings.Join(parts[:len(parts)-1], "/")
+
+		class, ok := upstreamCommandClassifications[cmdPath]
+		if !ok {
+			t.Errorf("knownShortFlagGaps[%q] (card %s): command path not classified — stale entry", key, cardID)
+			continue
+		}
+		if class.Status != "implemented" {
+			t.Errorf("knownShortFlagGaps[%q] (card %s): command not classified as implemented — stale entry", key, cardID)
+			continue
+		}
+
+		upstream := findUpstreamLeaf(tree.Commands, cmdPath)
+		if upstream == nil {
+			t.Errorf("knownShortFlagGaps[%q] (card %s): command not found in upstream tree — stale entry", key, cardID)
+			continue
+		}
+
+		var upstreamShort string
+		found := false
+		for _, uf := range upstream.Flags {
+			if uf.Long == flagLong {
+				found = true
+				upstreamShort = uf.Short
+				break
+			}
+		}
+		if !found {
+			t.Errorf("knownShortFlagGaps[%q] (card %s): flag not found in upstream command — stale entry", key, cardID)
+			continue
+		}
+
+		cobraCmd, ok := cobraTree[cmdPath]
+		if !ok {
+			t.Errorf("knownShortFlagGaps[%q] (card %s): command not in cobra tree — stale entry", key, cardID)
+			continue
+		}
+		f := cobraCmd.Flags().Lookup(flagLong)
+		if f == nil {
+			continue
+		}
+		if f.Shorthand == upstreamShort {
+			t.Errorf("knownShortFlagGaps[%q] (card %s): shorts now match (%q) — remove from gap map", key, cardID, upstreamShort)
+		}
+	}
+}
+
+// TestParityTree_NoStaleKnownPositionalGaps ensures every knownPositionalGaps
+// entry still corresponds to a command whose upstream positionals are not
+// validated by cobra.
+func TestParityTree_NoStaleKnownPositionalGaps(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	for cmdPath, cardID := range knownPositionalGaps {
+		class, ok := upstreamCommandClassifications[cmdPath]
+		if !ok {
+			t.Errorf("knownPositionalGaps[%q] (card %s): command path not classified — stale entry", cmdPath, cardID)
+			continue
+		}
+		if class.Status != "implemented" {
+			t.Errorf("knownPositionalGaps[%q] (card %s): command not classified as implemented — stale entry", cmdPath, cardID)
+			continue
+		}
+
+		upstream := findUpstreamLeaf(tree.Commands, cmdPath)
+		if upstream == nil {
+			t.Errorf("knownPositionalGaps[%q] (card %s): command not found in upstream tree — stale entry", cmdPath, cardID)
+			continue
+		}
+		if len(upstream.Positionals) == 0 {
+			t.Errorf("knownPositionalGaps[%q] (card %s): upstream command has no positionals — stale entry", cmdPath, cardID)
+			continue
+		}
+
+		cobraCmd, ok := cobraTree[cmdPath]
+		if !ok {
+			t.Errorf("knownPositionalGaps[%q] (card %s): command not in cobra tree — stale entry", cmdPath, cardID)
+			continue
+		}
+		if cobraCmd.Args != nil || cobraCmd.ValidArgsFunction != nil {
+			t.Errorf("knownPositionalGaps[%q] (card %s): command now has Args validator — remove from gap map", cmdPath, cardID)
+		}
+	}
 }
