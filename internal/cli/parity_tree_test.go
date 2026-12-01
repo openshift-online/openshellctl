@@ -11,6 +11,7 @@ import (
 
 	"github.com/openshift-online/openshellctl/internal/parity"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
 
@@ -1600,6 +1601,139 @@ func TestParityTree_ImplementedGlobalFlagsExist(t *testing.T) {
 			t.Errorf("global flag --%s: upstream default %q, cobra default %q", gf.Long, gf.Default, f.DefValue)
 		}
 	}
+}
+
+// loadExtensionFlagsByCommand returns a map of "command-path" → set of
+// extension flag long names from the openshellctl_extensions.json
+// "subcommands" and "persistent_flags" sections.
+func loadExtensionFlagsByCommand(t *testing.T) map[string]map[string]bool {
+	t.Helper()
+	data, err := os.ReadFile("../../hack/parity/openshellctl_extensions.json")
+	if err != nil {
+		t.Fatalf("reading openshellctl_extensions.json: %v", err)
+	}
+	var raw struct {
+		Subcommands     map[string]json.RawMessage `json:"subcommands"`
+		PersistentFlags struct {
+			OpenshellctlOnly []struct {
+				Long string `json:"long"`
+			} `json:"openshellctl_only"`
+		} `json:"persistent_flags"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatalf("parsing openshellctl_extensions.json: %v", err)
+	}
+
+	result := map[string]map[string]bool{}
+
+	persistentOnly := map[string]bool{}
+	for _, pf := range raw.PersistentFlags.OpenshellctlOnly {
+		persistentOnly[pf.Long] = true
+	}
+	result["__persistent__"] = persistentOnly
+
+	for cmd, flags := range raw.Subcommands {
+		var entries []struct {
+			Long string `json:"long"`
+		}
+		if err := json.Unmarshal(flags, &entries); err != nil {
+			continue
+		}
+		m := map[string]bool{}
+		for _, e := range entries {
+			m[e.Long] = true
+		}
+		result[cmd] = m
+	}
+	return result
+}
+
+// TestParityTree_CobraFlagsAreDocumented verifies the reverse direction:
+// every non-help local flag on an implemented cobra command must appear in
+// the upstream JSON or in the extensions JSON.
+func TestParityTree_CobraFlagsAreDocumented(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	extensionFlags := loadExtensionFlagsByCommand(t)
+	persistentOnly := extensionFlags["__persistent__"]
+
+	upstreamFlagsByCmd := map[string]map[string]bool{}
+	var indexUpstream func(cmds []upstreamTreeCmd)
+	indexUpstream = func(cmds []upstreamTreeCmd) {
+		for _, cmd := range cmds {
+			path := strings.Join(cmd.Path, "/")
+			m := map[string]bool{}
+			for _, f := range cmd.Flags {
+				if f.Long != "" {
+					m[f.Long] = true
+				}
+			}
+			upstreamFlagsByCmd[path] = m
+			indexUpstream(cmd.Children)
+		}
+	}
+	indexUpstream(tree.Commands)
+
+	globalFlags := map[string]bool{}
+	for _, gf := range tree.GlobalFlags {
+		if gf.Long != "" {
+			globalFlags[gf.Long] = true
+		}
+	}
+
+	var documented, undocumented int
+	for path, class := range upstreamCommandClassifications {
+		if class.Status != "implemented" {
+			continue
+		}
+		cobraCmd, ok := cobraTree[path]
+		if !ok {
+			continue
+		}
+
+		upFlags := upstreamFlagsByCmd[path]
+
+		segments := strings.Split(path, "/")
+		extFlags := map[string]bool{}
+		keysToTry := []string{
+			segments[len(segments)-1],
+			strings.Join(segments, " "),
+			path,
+		}
+		if len(segments) > 2 {
+			keysToTry = append(keysToTry, strings.Join(segments[len(segments)-2:], " "))
+		}
+		for _, tryKey := range keysToTry {
+			for k, v := range extensionFlags[tryKey] {
+				extFlags[k] = v
+			}
+		}
+
+		cobraCmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			if f.Name == "help" {
+				return
+			}
+			if globalFlags[f.Name] || persistentOnly[f.Name] {
+				documented++
+				return
+			}
+			if upFlags[f.Name] {
+				documented++
+				return
+			}
+			if extFlags[f.Name] {
+				documented++
+				return
+			}
+			t.Errorf("command %q: cobra flag --%s not found in upstream JSON or extensions — add to openshellctl_extensions.json or remove it", path, f.Name)
+			undocumented++
+		})
+	}
+	t.Logf("Reverse flag parity: %d documented, %d undocumented", documented, undocumented)
 }
 
 // TestParityTree_NoStaleKnownPositionalGaps ensures every knownPositionalGaps

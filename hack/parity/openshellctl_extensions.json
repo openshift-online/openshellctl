@@ -63,6 +63,52 @@
     ],
     "provider list": [
       {"long": "limit", "type": "int", "default": "100", "note": "openshellctl page-size hint; upstream uses --page-size/--page-token, openshellctl's ListAll follows all pages so --limit controls the per-page batch size"}
+    ],
+    "get": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "upload": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "stop": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "start": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "delete": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"},
+      {"long": "wait", "type": "bool", "note": "wait for deletion to complete; openshellctl-only"},
+      {"long": "wait-timeout", "type": "duration", "default": "5m", "note": "timeout for --wait; openshellctl-only"}
+    ],
+    "download": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "ssh-config": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "sandbox provider list": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "exec": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "connect": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "provider get": [
+      {"long": "output", "short": "o", "type": "string", "note": "output format; openshellctl-only"}
+    ],
+    "provider update": [
+      {"long": "from-gcloud-adc", "type": "bool", "note": "use Google ADC credentials; openshellctl-only"},
+      {"long": "global-profile", "type": "string", "note": "global profile to apply; openshellctl-only"},
+      {"long": "runtime-credentials", "type": "bool", "note": "use runtime credentials; openshellctl-only"}
+    ],
+    "provider create": [
+      {"long": "credential-expires-at", "type": "string", "note": "credential expiry timestamp; openshellctl-only"}
+    ],
+    "gateway add": [
+      {"long": "force", "type": "bool", "note": "overwrite existing gateway entry; openshellctl-only"}
     ]
   }
 }
