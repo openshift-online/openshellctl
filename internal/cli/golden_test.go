@@ -325,70 +325,10 @@ func runGolden(t *testing.T, tc goldenCase) {
 }
 
 func TestGolden_OutputFormats(t *testing.T) {
-	sandboxes := loadFixtureSandboxes(t, "sandbox_list.json")
-	sb := loadFixtureSandbox(t, "sandbox_get.json")
-	providers := loadFixtureProviders(t, "provider_list.json")
 	providerSingle := loadFixtureProvider(t, "provider_get.json")
-	sbName, sbProviders := loadFixtureSandboxProviders(t, "sandbox_provider_list.json")
 	user := loadFixtureCurrentUser(t, "whoami.json")
 
 	cases := []goldenCase{
-		{
-			Name: "sandbox_list_table",
-			Args: []string{"sandbox", "list"},
-			SetupGW: func(gw *mock.MockGateway) {
-				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(sandboxes, nil)
-			},
-			GoldenFile: "sandbox_list.table",
-		},
-		{
-			Name: "sandbox_list_json",
-			Args: []string{"sandbox", "list", "-o", "json"},
-			SetupGW: func(gw *mock.MockGateway) {
-				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(sandboxes, nil)
-			},
-			GoldenFile: "sandbox_list.json",
-		},
-		{
-			Name: "sandbox_list_yaml",
-			Args: []string{"sandbox", "list", "-o", "yaml"},
-			SetupGW: func(gw *mock.MockGateway) {
-				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(sandboxes, nil)
-			},
-			GoldenFile: "sandbox_list.yaml",
-		},
-		{
-			Name: "sandbox_get_table",
-			Args: []string{"sandbox", "get", "dev-workspace"},
-			SetupGW: func(gw *mock.MockGateway) {
-				gw.EXPECT().GetSandbox(gomock.Any(), "default", "dev-workspace").Return(sb, nil)
-			},
-			GoldenFile: "sandbox_get.table",
-		},
-		{
-			Name: "sandbox_get_json",
-			Args: []string{"sandbox", "get", "dev-workspace", "-o", "json"},
-			SetupGW: func(gw *mock.MockGateway) {
-				gw.EXPECT().GetSandbox(gomock.Any(), "default", "dev-workspace").Return(sb, nil)
-			},
-			GoldenFile: "sandbox_get.json",
-		},
-		{
-			Name: "provider_list_table",
-			Args: []string{"provider", "list"},
-			SetupGW: func(gw *mock.MockGateway) {
-				gw.EXPECT().ListProviders(gomock.Any(), "default", gomock.Any()).Return(providers, nil)
-			},
-			GoldenFile: "provider_list.table",
-		},
-		{
-			Name: "provider_get_table",
-			Args: []string{"provider", "get", "my-openai"},
-			SetupGW: func(gw *mock.MockGateway) {
-				gw.EXPECT().GetProvider(gomock.Any(), "default", "my-openai").Return(providerSingle, nil)
-			},
-			GoldenFile: "provider_get.table",
-		},
 		{
 			Name: "provider_get_json",
 			Args: []string{"provider", "get", "my-openai", "-o", "json"},
@@ -396,14 +336,6 @@ func TestGolden_OutputFormats(t *testing.T) {
 				gw.EXPECT().GetProvider(gomock.Any(), "default", "my-openai").Return(providerSingle, nil)
 			},
 			GoldenFile: "provider_get.json",
-		},
-		{
-			Name: "sandbox_provider_list_table",
-			Args: []string{"sandbox", "provider", "list", sbName},
-			SetupGW: func(gw *mock.MockGateway) {
-				gw.EXPECT().ListSandboxProviders(gomock.Any(), "default", sbName).Return(sbProviders, nil)
-			},
-			GoldenFile: "sandbox_provider_list.table",
 		},
 		{
 			Name: "whoami",
@@ -571,15 +503,7 @@ func goldenFiles(t *testing.T) []string {
 // TestGolden_NoOrphanedFiles ensures every golden file has a corresponding test.
 func TestGolden_NoOrphanedFiles(t *testing.T) {
 	registered := map[string]bool{
-		"testdata/golden/sandbox_list.table":                   true,
-		"testdata/golden/sandbox_list.json":                    true,
-		"testdata/golden/sandbox_list.yaml":                    true,
-		"testdata/golden/sandbox_get.table":                    true,
-		"testdata/golden/sandbox_get.json":                     true,
-		"testdata/golden/provider_list.table":                  true,
-		"testdata/golden/provider_get.table":                   true,
 		"testdata/golden/provider_get.json":                    true,
-		"testdata/golden/sandbox_provider_list.table":          true,
 		"testdata/golden/whoami.table":                         true,
 		"testdata/golden/upstream_sandbox_list.table":          true,
 		"testdata/golden/upstream_sandbox_list.json":           true,

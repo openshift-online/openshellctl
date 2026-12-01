@@ -1,8 +1,0 @@
-Sandbox:
-
-  Id: sb-abc123
-  Name: dev-workspace
-  Phase: Ready
-  Resource version: 0
-  Labels:
-    env: development

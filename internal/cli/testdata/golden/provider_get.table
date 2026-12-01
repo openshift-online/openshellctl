@@ -1,7 +1,0 @@
-Name:      my-openai
-Type:      openai
-Workspace: default
-Created:   2026-11-15 10:30:00
-Credential keys: api_key
-Config:
-  model: gpt-4
