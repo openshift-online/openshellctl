@@ -62,9 +62,17 @@ committed JSON. If the diff is non-empty, the JSON is stale.
 - **`VERIFY_PIN_OFFLINE=1`** — skip `git ls-remote` checks against the
   upstream repositories (for offline/sandboxed environments).
 
+## Golden-output parity
+
+In addition to structural CLI parity (command/flag coverage), the golden-output
+harness (`internal/cli/golden_test.go`) verifies byte-for-byte output parity
+against upstream-derived golden files. See `docs/golden-output-runbook.md` for
+the full workflow and `internal/cli/testdata/golden/PROVENANCE.md` for the
+derivation of each upstream golden file.
+
 ## Running parity checks
 
 ```bash
 make verify-parity     # checks JSON is current
-make test              # includes parity tests in internal/cli/
+make test              # includes parity + golden-output tests in internal/cli/
 ```

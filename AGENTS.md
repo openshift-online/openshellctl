@@ -37,8 +37,9 @@ docs/plans/             # design docs and implementation plan
 hack/                   # verification scripts, pins
 hack/parity/            # upstream CLI parity tracking (JSON + extensions)
 hack/parity/extract/    # Rust clap→JSON extractor (Go, table-tested)
-internal/cli/testdata/golden/  # golden output regression files
-docs/golden-output-runbook.md  # runbook for golden output workflow
+internal/cli/testdata/golden/           # golden output files (openshellctl + upstream-derived)
+internal/cli/testdata/golden/fixtures/ # JSON fixture data shared by golden tests
+docs/golden-output-runbook.md          # runbook for golden output workflow
 build/                  # Dockerfile
 ```
 
