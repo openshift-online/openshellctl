@@ -123,6 +123,44 @@ func TestParse_V0110_GlobalFlags(t *testing.T) {
 	}
 }
 
+func TestParse_V0110_GlobalFlagsMarkedGlobal(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	for _, gf := range tree.GlobalFlags {
+		if !gf.Global {
+			t.Errorf("global flag --%s has Global=false, want true", gf.Long)
+		}
+	}
+}
+
+func TestParse_GlobalEqualsTrue_InlineSnippet(t *testing.T) {
+	src := `
+#[derive(Parser)]
+struct Cli {
+    #[arg(long, global = true, env = "MY_VAR")]
+    verbose: bool,
+
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Run {
+        #[arg(long)]
+        name: String,
+    },
+}
+`
+	tree := Parse(src, "test")
+	if len(tree.GlobalFlags) != 1 {
+		t.Fatalf("global flags = %d, want 1", len(tree.GlobalFlags))
+	}
+	if !tree.GlobalFlags[0].Global {
+		t.Error("verbose flag should have Global=true")
+	}
+}
+
 func TestParse_V0110_Aliases(t *testing.T) {
 	src := loadFixture(t, "main_v0.1.10.rs")
 	tree := Parse(src, "v0.1.10")

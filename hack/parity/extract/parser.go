@@ -777,8 +777,8 @@ func fieldToFlag(f parsedField) Flag {
 		flag.ValueEnum = true
 	}
 
-	// Global
-	if containsAttrBareKey(attrs, "global") {
+	// Global — matches both bare `global` and `global = true`
+	if containsAttrKey(attrs, "global") {
 		flag.Global = true
 	}
 

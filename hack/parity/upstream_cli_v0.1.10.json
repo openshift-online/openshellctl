@@ -6,32 +6,37 @@
       "long": "gateway",
       "short": "g",
       "type": "Option\u003cString\u003e",
-      "env": "OPENSHELL_GATEWAY"
+      "env": "OPENSHELL_GATEWAY",
+      "global": true
     },
     {
       "name": "gateway_endpoint",
       "long": "gateway-endpoint",
       "type": "Option\u003cString\u003e",
-      "env": "OPENSHELL_GATEWAY_ENDPOINT"
+      "env": "OPENSHELL_GATEWAY_ENDPOINT",
+      "global": true
     },
     {
       "name": "gateway_insecure",
       "long": "gateway-insecure",
       "type": "bool",
-      "env": "OPENSHELL_GATEWAY_INSECURE"
+      "env": "OPENSHELL_GATEWAY_INSECURE",
+      "global": true
     },
     {
       "name": "workspace",
       "long": "workspace",
       "type": "String",
       "default": "default",
-      "env": "OPENSHELL_WORKSPACE"
+      "env": "OPENSHELL_WORKSPACE",
+      "global": true
     },
     {
       "name": "verbose",
       "long": "verbose",
       "short": "v",
-      "type": "u8"
+      "type": "u8",
+      "global": true
     },
     {
       "name": "color",
@@ -39,19 +44,22 @@
       "type": "ColorChoice",
       "default": "auto",
       "env": "OPENSHELL_COLOR",
-      "value_enum": true
+      "value_enum": true,
+      "global": true
     },
     {
       "name": "help",
       "long": "help",
       "short": "h",
-      "type": "()"
+      "type": "()",
+      "global": true
     },
     {
       "name": "version",
       "long": "version",
       "short": "V",
-      "type": "()"
+      "type": "()",
+      "global": true
     }
   ],
   "commands": [
