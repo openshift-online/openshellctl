@@ -429,10 +429,10 @@ var knownFlagGaps = map[string]map[string]string{
 		"from-oidc-token": "MCS-1633",
 	},
 	"provider/update": {
-		"from-oidc-token": "MCS-1664",
-		"wait":            "MCS-1664",
-		"timeout":         "MCS-1664",
-		"output":          "MCS-1664",
+		"from-oidc-token": "MCS-1633",
+		"wait":            "MCS-1633",
+		"timeout":         "MCS-1633",
+		"output":          "MCS-1633",
 	},
 	"whoami": {
 		"output": "MCS-1635",
