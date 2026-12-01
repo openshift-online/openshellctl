@@ -12,7 +12,8 @@ make lint               # golangci-lint
 make test-race          # tests with race detector
 make coverage           # coverage report
 make test-coverage-threshold  # enforce coverage minimums
-make verify             # pin + tidy + generate + parity checks
+make verify             # pin + tidy + generate + checksum-template checks
+make verify-parity UPSTREAM_MAIN_RS=path  # compare committed parity JSON with a local upstream main.rs (run by a scheduled job, not by make verify)
 make test-all           # all of the above
 ```
 
@@ -37,10 +38,11 @@ docs/plans/             # design docs and implementation plan
 hack/                   # verification scripts, pins
 hack/parity/            # upstream CLI parity tracking (JSON + extensions; upstream source not vendored)
 hack/parity/extract/    # Rust clap→JSON extractor (Go, inline-snippet-tested)
+internal/parity/        # schema types for the upstream CLI tree, shared by the extractor and the parity tests
 internal/cli/testdata/golden/           # golden output files (openshellctl + upstream-derived)
 internal/cli/testdata/golden/fixtures/ # JSON fixture data shared by golden tests
 docs/golden-output-runbook.md          # runbook for golden output workflow
-build/                  # Dockerfile
+build/                  # Containerfile
 ```
 
 ## Code architecture

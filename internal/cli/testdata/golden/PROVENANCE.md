@@ -13,30 +13,30 @@ rendering source, not by running the binary.
 | upstream_sandbox_list.json | run.rs, output.rs | 3034-3149, 44-63, 71-106 | sandbox_list.json | serde_json::to_string_pretty: 2-space indent, insertion-order keys (preserve_order active) |
 | upstream_sandbox_list.yaml | run.rs, output.rs, noyalib ser.rs | 3034-3149, 71-106, 646-656, 688-821, 1388-1476, 1564-1610 | sandbox_list.json | noyalib defaults: 2-space indent, block style, auto scalar, compact_list_indent=false; openshell_core::yaml::to_string post-processing quotes timestamp-like strings |
 | upstream_sandbox_get.table | run.rs | 1627-1876 | sandbox_get.json | None. With a default GetSandboxConfigResponse (policy_source=UNSPECIFIED=0≠GLOBAL=2), prints "Policy source: sandbox". Trailing space after Labels: (run.rs:1774) and Annotations: (run.rs:1785). |
-| upstream_sandbox_get.json | run.rs | 3034-3149, 3326-3393 | sandbox_get.json | serde_json preserve_order: sandbox_to_json keys then sandbox_detail_to_json appended keys (policy_source, revision, policy) |
+| upstream_sandbox_get.json | run.rs | 3034-3149, 3326-3393 | sandbox_get.json | sandbox_detail_to_json adds 8 keys to the 17 from sandbox_to_json: restart_policy, main_process_instance_id, restart_count, next_restart_at_ms, main_process_started_at_ms, policy_source, revision, policy |
 | upstream_provider_list.table | commands/provider.rs | 1496-1619 | provider_list.json | None |
 | upstream_provider_list.json | commands/provider.rs, output.rs | 1418-1481, 44-63, 71-106 | provider_list.json | serde_json conditional field insertion; fields with zero/empty values are omitted (resource_version=0, empty labels, no created_time) |
 | upstream_provider_list.yaml | commands/provider.rs, output.rs, noyalib ser.rs | 1418-1481, 71-106, 646-656 | provider_list.json | Same noyalib defaults as sandbox_list.yaml |
 | upstream_provider_get.table | commands/provider.rs | 1346-1416 | provider_get.json | None |
 | upstream_sandbox_provider_list.table | commands/provider.rs | 314-368 | sandbox_provider_list.json | None |
+| upstream_whoami.table | run.rs | 192-207 | whoami.json | None |
+| upstream_sandbox_list_ids.table | run.rs | 2924-2930 | sandbox_list.json | None |
+| upstream_sandbox_list_names.table | run.rs | 2931-2940 | sandbox_list.json | None |
+| upstream_provider_list_names.table | commands/provider.rs | 1544-1553 | provider_list.json | None |
 
 ## Comparison rule
 
 Table goldens (.table) are compared byte-exact; JSON (.json) and YAML (.yaml) goldens are compared structurally, so mapping key order, insignificant whitespace, quoting style, and a trailing newline are not asserted.
 
-## Key ordering evidence
+## Key ordering note
 
-serde_json depends on `indexmap` in Cargo.lock, confirming the
-`preserve_order` feature is active across the workspace build. This
-means `serde_json::Map` uses `IndexMap`, which preserves insertion
-order. The `serde_json::json!({...})` macro preserves the textual key
-order written in the source.
-
-Both JSON and YAML goldens use insertion order. YAML is serialised from
-the same `serde_json::Value` via `openshell_core::yaml::to_string`,
-which calls `serde_yml::to_value` (preserving key order from the
-`Serialize` impl) then `serde_yml::to_string` (noyalib emits keys in
-`Mapping` iteration order, which is `IndexMap` insertion order).
+Whether upstream emits keys in insertion order depends on whether
+serde_json `preserve_order` is active in the particular build
+(Cargo.lock shows an `indexmap` dependency, suggesting it is active in
+the builds examined, but this is a build configuration detail, not a
+guaranteed contract). Key order in the JSON and YAML goldens is
+therefore not asserted — the golden test harness compares these formats
+structurally.
 
 ## YAML serialisation evidence (noyalib 0.0.53)
 
@@ -63,17 +63,16 @@ then `isatty(stream) && terminal_supports_ansi`. With color disabled,
 ## Assumptions
 
 ### serde_json::to_string_pretty (all JSON goldens)
-Documented behaviour: 2-space indent, keys in Map insertion order
-(preserve_order active). Source: serde_json 1.x documentation + Cargo.lock
-evidence (indexmap dependency). Relied on for key ordering in JSON output.
+Documented behaviour: 2-space indent. Key order depends on whether
+`preserve_order` is active in the upstream build — not asserted in the
+goldens. Source: serde_json 1.x documentation.
 
 ### noyalib / openshell_core::yaml::to_string (all YAML goldens)
-Block style output, insertion-order keys, 2-space indent, double-quoted
-empty strings and single-quoted timestamp-like strings, no trailing newline.
+Block style output, 2-space indent, double-quoted empty strings and
+single-quoted timestamp-like strings, no trailing newline. Key order
+depends on the upstream build configuration and is not asserted.
 Source: noyalib 0.0.53 ser.rs (lines cited above) and
-openshell-policy-schema/src/yaml.rs:81-122. Mapping key order in both JSON
-and YAML depends on whether serde_json `preserve_order` is enabled in the
-particular upstream build, so key order in these goldens is not established.
+openshell-policy-schema/src/yaml.rs:81-122.
 
 ### format_epoch_ms (all timestamp fields)
 Derived from commands/common.rs:76-101. Howard Hinnant civil_from_days

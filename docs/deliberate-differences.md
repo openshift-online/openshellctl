@@ -103,6 +103,40 @@ supported through the existing raw-mode SSH path.
 
 **Decision**: D2, settled 2026-11-30 as part of epic MCS-1618 plan 0028.
 
+## Structured output differences
+
+The following differences between openshellctl and upstream structured
+output are deliberate consequences of the Go SDK, the Go standard library,
+or parity decisions.
+
+### Empty `next_page_token` in list envelopes
+
+openshellctl fetches all pages internally, so the `next_page_token` in
+`sandbox list` and `provider list` JSON/YAML output is always an empty
+string. Single-page pagination with an `--all-pages` opt-in is the decided
+target (decision D6) but is not implemented yet.
+
+### `sandbox get` missing fields
+
+The Go SDK does not expose the main process instance ID or provisioning
+state. The table prints a hyphen for `Main process instance`; the JSON
+and YAML `main_process_instance_id` is an empty string and `provisioning`
+is `null`. The table does not yet print upstream's `Conditions`,
+`Tool server connections`, `Last token grant failure`, or policy blocks.
+
+### Sorted key order in JSON and YAML
+
+Go's `encoding/json` emits map keys in sorted (alphabetical) order.
+Upstream key order depends on whether serde_json `preserve_order` is
+active in the particular build. Compare structure, not bytes.
+
+### Comparison rule
+
+Table goldens (`.table`) are compared byte-exact. JSON (`.json`) and YAML
+(`.yaml`) goldens are compared structurally, so mapping key order,
+insignificant whitespace, quoting style, and trailing newlines are not
+asserted.
+
 ## Parity decisions record (D1-D8)
 
 The following decisions govern openshellctl's parity strategy with the upstream
@@ -112,9 +146,9 @@ Rust CLI. Settled 2026-11-30 as part of epic MCS-1618 (plan 0028).
 |----|----------|-------------|
 | D1 | Parity target = latest stable upstream tag (v0.1.10 at time of decision) | All command/flag comparisons reference this tag; pre-release features are excluded until they ship stable |
 | D2 | `term` (TUI) excluded — only whole-command exclusion | Recorded above; no other commands excluded |
-| D3 | `doctor` becomes a command group; `doctor check` gets upstream semantics | `openshellctl doctor` gains subcommands instead of being a single leaf |
+| D3 | `doctor` becomes a command group; `doctor check` gets upstream semantics | Decided target; today `openshellctl doctor` is a single leaf command |
 | D4 | Full SSH parity: native Go ssh-proxy, `--editor`, background forwards | No shell-out to ssh; pure-Go implementation of all SSH-related features |
-| D5 | `gateway add` supports all four modes: plaintext, edge, mTLS, OIDC | Current OIDC-only restriction is lifted per spike MCS-1621 |
-| D6 | Pagination uses upstream default (single page); `--all-pages` for full listing | openshellctl's current ListAll behaviour becomes opt-in via `--all-pages` |
+| D5 | `gateway add` supports all four modes: plaintext, edge, mTLS, OIDC | Decided target; today `gateway add` registers OIDC gateways only |
+| D6 | Pagination uses upstream default (single page); `--all-pages` for full listing | Decided target; today openshellctl fetches all pages internally and `--all-pages` does not exist |
 | D7 | Match upstream comma-splitting: `StringArray` for `Vec<String>` flags | `--env`, `--label`, `--provider`, `--upload`, `--source` switch from `StringSlice` to `StringArray` |
 | D8 | Keep openshellctl-only flags and make dead ones work | Existing extension flags (`--replace`, `--file`, `--param`, etc.) are retained; dead flags are wired to work |

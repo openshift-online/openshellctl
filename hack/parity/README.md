@@ -42,15 +42,20 @@ go run ./hack/parity/extract/ --tag v0.1.10 \
   > hack/parity/upstream_cli_v0.1.10.json
 ```
 
-Or via the Makefile target:
+`make verify` **does not** check the JSON against upstream — a scheduled
+job outside this repo does that. `make verify` runs pin, tidy, generate,
+and checksum-template checks.
+
+## Running parity checks
+
+`make verify-parity` compares the committed parity JSON with a fresh
+extraction from a local copy of upstream `main.rs`. It does not
+regenerate the JSON file — it only verifies that the committed file
+matches what the extractor would produce:
 
 ```bash
 make verify-parity UPSTREAM_MAIN_RS=/path/to/main.rs
 ```
-
-`make verify` **no longer** checks the JSON against upstream — a scheduled
-job outside this repo does that. `make verify` still checks the pin
-(`hack/verify-pin.sh`).
 
 ## Bumping to a new upstream tag
 
@@ -60,10 +65,14 @@ job outside this repo does that. `make verify` still checks the pin
 4. Update `internal/version/version.go` `defaultOpenShellPin` constant.
 5. Update the `upstreamPinTag` constant in `internal/cli/parity_classifications_test.go`.
 6. Regenerate: `go run ./hack/parity/extract/ --tag <new-tag> /path/to/main.rs > hack/parity/upstream_cli_<new-tag>.json`
-7. Run `make verify` to confirm everything is consistent.
+7. Run `make verify` to confirm pin, tidy, generate, and checksum-template are consistent.
+8. Run `make verify-parity UPSTREAM_MAIN_RS=/path/to/main.rs` with the new `main.rs` to confirm the JSON matches.
 
 ## Environment variables
 
+- **`UPSTREAM_TAG`** — override the upstream tag used by `hack/verify-parity.sh`
+  (default: line 1 of `hack/openshell-pin`). Useful for verifying against a
+  tag that differs from the pinned one.
 - **`VERIFY_PIN_ALLOW_TAG_DIVERGENCE=1`** — allow the OpenShell tag and
   sdk-go tag in `hack/openshell-pin` to differ (for deliberate divergence).
 - **`VERIFY_PIN_OFFLINE=1`** — skip `git ls-remote` checks against the
@@ -72,9 +81,10 @@ job outside this repo does that. `make verify` still checks the pin
 ## Golden-output parity
 
 In addition to structural CLI parity (command/flag coverage), the golden-output
-harness (`internal/cli/golden_test.go`) verifies byte-for-byte output parity
-against upstream-derived golden files. See `docs/golden-output-runbook.md` for
-the full workflow and `internal/cli/testdata/golden/PROVENANCE.md` for the
+harness (`internal/cli/golden_test.go`) verifies output parity against
+upstream-derived golden files. Table goldens are compared byte-for-byte; JSON
+and YAML goldens are compared structurally. See `docs/golden-output-runbook.md`
+for the full workflow and `internal/cli/testdata/golden/PROVENANCE.md` for the
 derivation of each upstream golden file.
 
 ## Running parity checks

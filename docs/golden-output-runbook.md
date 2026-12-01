@@ -1,8 +1,10 @@
 # Golden-output runbook
 
 The golden-output harness (`internal/cli/golden_test.go`) compares CLI
-output byte-for-byte against reference files under
-`internal/cli/testdata/golden/`.
+output against reference files under `internal/cli/testdata/golden/`.
+Table goldens (`.table`) are compared byte-for-byte; JSON (`.json`) and
+YAML (`.yaml`) goldens are compared structurally (key order, whitespace,
+quoting style, and trailing newlines are ignored).
 
 ## Golden file types
 
@@ -12,8 +14,10 @@ output byte-for-byte against reference files under
 | _(none)_ | openshellctl's own output | Regression guard for commands without an upstream golden | Allowed |
 
 Most commands now use upstream-derived goldens only. Self-generated
-goldens (`provider_get.json`, `whoami.table`) remain only for commands
-that don't yet have an upstream golden.
+goldens remain for commands or formats without an upstream golden:
+`provider_get.json` (`provider get -o json`, no upstream golden for
+this format) and `whoami.table` (`whoami`, regression guard alongside
+the upstream-derived `upstream_whoami.table`).
 
 **Derived goldens are never updated from openshellctl output.** If
 openshellctl output diverges from a derived golden, either fix the
@@ -69,13 +73,31 @@ When deriving a new golden:
 
 ## Known gaps
 
-`knownGoldenGaps` in `golden_test.go` maps derived golden file names to
-the Jira card responsible for closing the gap. The test:
+The `knownGoldenGaps` allow-list in `golden_test.go` is empty: all 14
+upstream-derived goldens match.
 
-- **Allows** mismatches for listed files (logs the gap card).
-- **Fails** if a listed file now matches — remove the stale entry.
-- **Fails** for unlisted mismatches — either fix the rendering or add
-  the gap with its tracking card.
+Commands with upstream-derived goldens:
+
+- `sandbox list` — table, json, yaml, `--names`, `--ids`
+- `sandbox get` — table, json
+- `provider list` — table, json, yaml, `--names`
+- `provider get` — table
+- `sandbox provider list` — table
+- `whoami` — table
+
+The other implemented commands (`sandbox create`, `sandbox delete`,
+`sandbox stop`, `sandbox start`, `sandbox exec`, `sandbox connect`,
+`sandbox upload`, `sandbox download`, `sandbox ssh-config`, `provider
+create`, `provider update`, `provider delete`, `gateway add`,
+`gateway list`, `gateway select`, `gateway remove`, `gateway login`,
+`gateway logout`, `token show`, `token refresh`, `token inspect`,
+`doctor`, `policy lint`, `logs`, `version`, `completion`, `update`)
+do not have upstream-derived goldens yet.
+
+Scenarios not exercised by fixtures: zero items (empty list), the
+`--all-workspaces` flag, a non-empty sandbox configuration or policy,
+providers with credential handles or labels, and stdout versus stderr
+destination.
 
 ## Regenerating openshellctl goldens
 
