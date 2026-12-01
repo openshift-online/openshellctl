@@ -1736,6 +1736,85 @@ func TestParityTree_CobraFlagsAreDocumented(t *testing.T) {
 	t.Logf("Reverse flag parity: %d documented, %d undocumented", documented, undocumented)
 }
 
+// TestParityTree_ImplementedCommandAliases checks that upstream command aliases
+// are registered on implemented cobra commands.
+func TestParityTree_ImplementedCommandAliases(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	var checked int
+	var checkAliases func(cmds []upstreamTreeCmd)
+	checkAliases = func(cmds []upstreamTreeCmd) {
+		for _, cmd := range cmds {
+			path := strings.Join(cmd.Path, "/")
+			class, ok := upstreamCommandClassifications[path]
+			if !ok || class.Status != "implemented" {
+				checkAliases(cmd.Children)
+				continue
+			}
+			cobraCmd, ok := cobraTree[path]
+			if !ok {
+				checkAliases(cmd.Children)
+				continue
+			}
+			for _, want := range cmd.Aliases {
+				found := false
+				for _, got := range cobraCmd.Aliases {
+					if got == want {
+						found = true
+						break
+					}
+				}
+				if !found {
+					t.Errorf("command %q: upstream alias %q missing from cobra Aliases %v", path, want, cobraCmd.Aliases)
+				}
+			}
+			checked++
+			checkAliases(cmd.Children)
+		}
+	}
+	checkAliases(tree.Commands)
+	t.Logf("Alias parity: checked %d implemented commands", checked)
+}
+
+// TestParityTree_ImplementedCommandHidden checks that upstream hidden status
+// matches cobra for implemented commands.
+func TestParityTree_ImplementedCommandHidden(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	var checked int
+	var checkHidden func(cmds []upstreamTreeCmd)
+	checkHidden = func(cmds []upstreamTreeCmd) {
+		for _, cmd := range cmds {
+			path := strings.Join(cmd.Path, "/")
+			class, ok := upstreamCommandClassifications[path]
+			if !ok || class.Status != "implemented" {
+				checkHidden(cmd.Children)
+				continue
+			}
+			cobraCmd, ok := cobraTree[path]
+			if !ok {
+				checkHidden(cmd.Children)
+				continue
+			}
+			if cmd.Hidden != cobraCmd.Hidden {
+				t.Errorf("command %q: upstream hidden=%v, cobra hidden=%v", path, cmd.Hidden, cobraCmd.Hidden)
+			}
+			checked++
+			checkHidden(cmd.Children)
+		}
+	}
+	checkHidden(tree.Commands)
+	t.Logf("Hidden parity: checked %d implemented commands", checked)
+}
+
 // TestParityTree_NoStaleKnownPositionalGaps ensures every knownPositionalGaps
 // entry still corresponds to a command whose upstream positionals are not
 // validated by cobra.
