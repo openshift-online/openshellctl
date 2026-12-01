@@ -2,7 +2,9 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -136,106 +138,87 @@ func runGolden(t *testing.T, tc goldenCase) {
 	}
 }
 
-func TestGolden_SandboxList_Table(t *testing.T) {
-	runGolden(t, goldenCase{
-		Name: "sandbox list table",
-		Args: []string{"sandbox", "list"},
-		SetupGW: func(gw *mock.MockGateway) {
-			gw.EXPECT().
-				ListSandboxes(gomock.Any(), "default", gomock.Any()).
-				Return(goldenFixtureSandboxes(), nil)
-		},
-		GoldenFile: "sandbox_list.table",
-	})
-}
-
-func TestGolden_SandboxList_JSON(t *testing.T) {
-	runGolden(t, goldenCase{
-		Name: "sandbox list json",
-		Args: []string{"sandbox", "list", "-o", "json"},
-		SetupGW: func(gw *mock.MockGateway) {
-			gw.EXPECT().
-				ListSandboxes(gomock.Any(), "default", gomock.Any()).
-				Return(goldenFixtureSandboxes(), nil)
-		},
-		GoldenFile: "sandbox_list.json",
-	})
-}
-
-func TestGolden_SandboxList_YAML(t *testing.T) {
-	runGolden(t, goldenCase{
-		Name: "sandbox list yaml",
-		Args: []string{"sandbox", "list", "-o", "yaml"},
-		SetupGW: func(gw *mock.MockGateway) {
-			gw.EXPECT().
-				ListSandboxes(gomock.Any(), "default", gomock.Any()).
-				Return(goldenFixtureSandboxes(), nil)
-		},
-		GoldenFile: "sandbox_list.yaml",
-	})
-}
-
-func TestGolden_SandboxGet_Table(t *testing.T) {
+func TestGolden_OutputFormats(t *testing.T) {
 	sb := goldenFixtureSandboxes()[0]
-	runGolden(t, goldenCase{
-		Name: "sandbox get table",
-		Args: []string{"sandbox", "get", "dev-workspace"},
-		SetupGW: func(gw *mock.MockGateway) {
-			gw.EXPECT().
-				GetSandbox(gomock.Any(), "default", "dev-workspace").
-				Return(sb, nil)
+	cases := []goldenCase{
+		{
+			Name: "sandbox_list_table",
+			Args: []string{"sandbox", "list"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(goldenFixtureSandboxes(), nil)
+			},
+			GoldenFile: "sandbox_list.table",
 		},
-		GoldenFile: "sandbox_get.table",
-	})
-}
+		{
+			Name: "sandbox_list_json",
+			Args: []string{"sandbox", "list", "-o", "json"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(goldenFixtureSandboxes(), nil)
+			},
+			GoldenFile: "sandbox_list.json",
+		},
+		{
+			Name: "sandbox_list_yaml",
+			Args: []string{"sandbox", "list", "-o", "yaml"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListSandboxes(gomock.Any(), "default", gomock.Any()).Return(goldenFixtureSandboxes(), nil)
+			},
+			GoldenFile: "sandbox_list.yaml",
+		},
+		{
+			Name: "sandbox_get_table",
+			Args: []string{"sandbox", "get", "dev-workspace"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().GetSandbox(gomock.Any(), "default", "dev-workspace").Return(sb, nil)
+			},
+			GoldenFile: "sandbox_get.table",
+		},
+		{
+			Name: "sandbox_get_json",
+			Args: []string{"sandbox", "get", "dev-workspace", "-o", "json"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().GetSandbox(gomock.Any(), "default", "dev-workspace").Return(sb, nil)
+			},
+			GoldenFile: "sandbox_get.json",
+		},
+		{
+			Name: "provider_list_table",
+			Args: []string{"provider", "list"},
+			SetupGW: func(gw *mock.MockGateway) {
+				gw.EXPECT().ListProviders(gomock.Any(), "default", gomock.Any()).Return([]*types.Provider{goldenFixtureProvider()}, nil)
+			},
+			GoldenFile: "provider_list.table",
+		},
+	}
 
-func TestGolden_SandboxGet_JSON(t *testing.T) {
-	sb := goldenFixtureSandboxes()[0]
-	runGolden(t, goldenCase{
-		Name: "sandbox get json",
-		Args: []string{"sandbox", "get", "dev-workspace", "-o", "json"},
-		SetupGW: func(gw *mock.MockGateway) {
-			gw.EXPECT().
-				GetSandbox(gomock.Any(), "default", "dev-workspace").
-				Return(sb, nil)
-		},
-		GoldenFile: "sandbox_get.json",
-	})
-}
-
-func TestGolden_ProviderList_Table(t *testing.T) {
-	runGolden(t, goldenCase{
-		Name: "provider list table",
-		Args: []string{"provider", "list"},
-		SetupGW: func(gw *mock.MockGateway) {
-			gw.EXPECT().
-				ListProviders(gomock.Any(), "default", gomock.Any()).
-				Return([]*types.Provider{goldenFixtureProvider()}, nil)
-		},
-		GoldenFile: "provider_list.table",
-	})
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			runGolden(t, tc)
+		})
+	}
 }
 
 // TestGolden_FixturesAreReproducible guards against fixture drift. The sandbox
 // fixtures must produce identical JSON on every run.
 func TestGolden_FixturesAreReproducible(t *testing.T) {
-	a, _ := json.Marshal(goldenFixtureSandboxes())
-	b, _ := json.Marshal(goldenFixtureSandboxes())
+	a, err := json.Marshal(goldenFixtureSandboxes())
+	if err != nil {
+		t.Fatalf("first marshal: %v", err)
+	}
+	b, err := json.Marshal(goldenFixtureSandboxes())
+	if err != nil {
+		t.Fatalf("second marshal: %v", err)
+	}
 	if string(a) != string(b) {
 		t.Fatal("golden fixtures are not reproducible across calls")
 	}
 }
 
 // TestGolden_UpdateFlagIsOff guards against accidentally committing with
-// -update-golden enabled in CI.
+// -update-golden enabled.
 func TestGolden_UpdateFlagIsOff(t *testing.T) {
 	if *updateGolden {
-		// This is expected during development, not a test failure.
-		t.Skip("-update-golden is set; skipping guard")
-	}
-	ci := os.Getenv("CI")
-	if ci != "" && *updateGolden {
-		t.Fatal("-update-golden must not be set in CI")
+		t.Fatal("-update-golden must not be set in committed test runs; use it locally only")
 	}
 }
 
@@ -243,16 +226,16 @@ func TestGolden_UpdateFlagIsOff(t *testing.T) {
 func goldenFiles(t *testing.T) []string {
 	t.Helper()
 	var files []string
-	err := filepath.Walk("testdata/golden", func(path string, info os.FileInfo, err error) error {
+	err := filepath.WalkDir("testdata/golden", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if !info.IsDir() {
+		if !d.IsDir() {
 			files = append(files, path)
 		}
 		return nil
 	})
-	if err != nil && !os.IsNotExist(err) {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("walk testdata/golden: %v", err)
 	}
 	return files
