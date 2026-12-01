@@ -15,10 +15,11 @@ import (
 	"github.com/spf13/viper"
 )
 
-type upstreamCLITree = parity.CLITree
-type upstreamTreeCmd = parity.CommandDef
-type upstreamTreeFlag = parity.Flag
-type upstreamTreePos = parity.Positional
+type (
+	upstreamCLITree  = parity.CLITree
+	upstreamTreeCmd  = parity.CommandDef
+	upstreamTreeFlag = parity.Flag
+)
 
 // classificationStatus is a typed constant for command implementation status.
 type classificationStatus string
