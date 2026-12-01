@@ -565,6 +565,63 @@ func TestParse_V0110_CommandLevelArgGroup(t *testing.T) {
 	}
 }
 
+func TestParse_BareDefaultValueT_ResolvesEnumDefault(t *testing.T) {
+	src := `
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+enum AuthMode {
+    #[default]
+    Strip,
+    BearerPassthrough,
+}
+
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        #[arg(long, value_enum, default_value_t)]
+        auth_mode: AuthMode,
+    },
+}
+`
+	tree := Parse(src, "test")
+	create := findCommand(tree.Commands, []string{"create"})
+	if create == nil {
+		t.Fatal("create command not found")
+	}
+	for _, f := range create.Flags {
+		if f.Name == "auth_mode" {
+			if f.Default != "strip" {
+				t.Errorf("auth_mode default = %q, want \"strip\"", f.Default)
+			}
+			return
+		}
+	}
+	t.Error("auth_mode flag not found")
+}
+
+func TestParse_V0110_ExposeAuthorizationModeDefault(t *testing.T) {
+	src := loadFixture(t, "main_v0.1.10.rs")
+	tree := Parse(src, "v0.1.10")
+
+	create := findCommand(tree.Commands, []string{"sandbox", "create"})
+	if create == nil {
+		t.Fatal("sandbox create not found")
+	}
+	for _, f := range create.Flags {
+		if f.Long == "expose-authorization-mode" {
+			if f.Default != "strip" {
+				t.Errorf("expose-authorization-mode default = %q, want \"strip\"", f.Default)
+			}
+			return
+		}
+	}
+	t.Error("expose-authorization-mode flag not found in sandbox create")
+}
+
 func TestParse_ShortOnlyFlag_NoInventedLong(t *testing.T) {
 	src := `
 #[derive(Parser)]

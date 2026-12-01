@@ -91,6 +91,7 @@ func Parse(src, tag string) CLITree {
 	enums := parseSubcommandEnums(lines)
 	structs := parseArgsStructs(lines)
 	globalFlags, rootSubcmdEnum := parseRootCLI(lines)
+	valueEnumDefaults := parseValueEnumDefaults(lines)
 
 	enumMap := map[string]*parsedEnum{}
 	for i := range enums {
@@ -103,14 +104,70 @@ func Parse(src, tag string) CLITree {
 
 	var commands []CommandDef
 	if rootEnum, ok := enumMap[rootSubcmdEnum]; ok {
-		commands = resolveEnum(rootEnum, nil, enumMap, structMap)
+		commands = resolveEnum(rootEnum, nil, enumMap, structMap, valueEnumDefaults)
 	}
 
 	return CLITree{
 		Tag:         tag,
-		GlobalFlags: convertFlags(globalFlags),
+		GlobalFlags: convertFlags(globalFlags, valueEnumDefaults),
 		Commands:    commands,
 	}
+}
+
+// parseValueEnumDefaults finds all enums deriving ValueEnum and extracts
+// the #[default] variant name as a kebab-cased CLI default.
+func parseValueEnumDefaults(lines []string) map[string]string {
+	defaults := map[string]string{}
+	for i := 0; i < len(lines); i++ {
+		trimmed := strings.TrimSpace(lines[i])
+		if !reDeriveLine.MatchString(trimmed) {
+			continue
+		}
+		match := reDeriveLine.FindStringSubmatch(trimmed)
+		if !strings.Contains(match[1], "ValueEnum") {
+			continue
+		}
+
+		var enumName string
+		for j := i + 1; j < len(lines) && j < i+10; j++ {
+			t := strings.TrimSpace(lines[j])
+			if m := reEnumDecl.FindStringSubmatch(t); m != nil {
+				enumName = m[1]
+				i = j
+				break
+			}
+			if !strings.HasPrefix(t, "#[") && !strings.HasPrefix(t, "//") && t != "" {
+				break
+			}
+		}
+		if enumName == "" {
+			continue
+		}
+
+		braceDepth := 1
+		hasDefault := false
+		for i++; i < len(lines); i++ {
+			t := strings.TrimSpace(lines[i])
+			if t == "}" {
+				braceDepth--
+				if braceDepth == 0 {
+					break
+				}
+				continue
+			}
+			if strings.Contains(t, "#[default]") {
+				hasDefault = true
+				continue
+			}
+			if hasDefault {
+				if m := reVariantStart.FindStringSubmatch(t); m != nil {
+					defaults[enumName] = camelToKebab(m[1])
+					hasDefault = false
+				}
+			}
+		}
+	}
+	return defaults
 }
 
 // parseRootCLI extracts the root Parser struct's fields (global flags) and
@@ -615,7 +672,7 @@ func parseArgGroupDecl(s string) (ArgGroup, bool) {
 }
 
 // resolveEnum recursively resolves a Subcommand enum into CommandDefs.
-func resolveEnum(enum *parsedEnum, parentPath []string, enumMap map[string]*parsedEnum, structMap map[string]*parsedStruct) []CommandDef {
+func resolveEnum(enum *parsedEnum, parentPath []string, enumMap map[string]*parsedEnum, structMap map[string]*parsedStruct, valueEnumDefaults map[string]string) []CommandDef {
 	var result []CommandDef
 
 	for _, v := range enum.variants {
@@ -633,11 +690,11 @@ func resolveEnum(enum *parsedEnum, parentPath []string, enumMap map[string]*pars
 		if v.subcommandEnum != "" {
 			childEnum, ok := enumMap[v.subcommandEnum]
 			if ok {
-				cmd.Children = resolveEnum(childEnum, path, enumMap, structMap)
+				cmd.Children = resolveEnum(childEnum, path, enumMap, structMap, valueEnumDefaults)
 			}
 		} else {
 			allFields := expandFlattenedFields(v.fields, structMap)
-			cmd.Flags, cmd.Positionals = classifyFields(allFields)
+			cmd.Flags, cmd.Positionals = classifyFields(allFields, valueEnumDefaults)
 		}
 
 		result = append(result, cmd)
@@ -662,7 +719,7 @@ func expandFlattenedFields(fields []parsedField, structMap map[string]*parsedStr
 }
 
 // classifyFields splits parsed fields into flags and positionals.
-func classifyFields(fields []parsedField) ([]Flag, []Positional) {
+func classifyFields(fields []parsedField, valueEnumDefaults map[string]string) ([]Flag, []Positional) {
 	var flags []Flag
 	var positionals []Positional
 
@@ -686,7 +743,7 @@ func classifyFields(fields []parsedField) ([]Flag, []Positional) {
 			}
 			positionals = append(positionals, p)
 		} else {
-			flags = append(flags, fieldToFlag(f))
+			flags = append(flags, fieldToFlag(f, valueEnumDefaults))
 		}
 	}
 
@@ -713,7 +770,7 @@ func isPositionalField(f parsedField) bool {
 }
 
 // fieldToFlag converts a parsed field into a Flag.
-func fieldToFlag(f parsedField) Flag {
+func fieldToFlag(f parsedField, valueEnumDefaults map[string]string) Flag {
 	flag := Flag{
 		Name: f.name,
 		Type: f.rustType,
@@ -752,6 +809,11 @@ func fieldToFlag(f parsedField) Flag {
 		flag.Default = defVal
 	} else if defVal := extractAttrValue(attrs, "default_value_t"); defVal != "" {
 		flag.Default = normaliseEnumDefault(defVal)
+	} else if containsAttrBareKey(attrs, "default_value_t") {
+		typeName := extractInnerType(f.rustType)
+		if def, ok := valueEnumDefaults[typeName]; ok {
+			flag.Default = def
+		}
 	}
 
 	// Conflicts
@@ -796,10 +858,10 @@ func fieldToFlag(f parsedField) Flag {
 }
 
 // convertFlags converts parsed fields to Flags (for global flags).
-func convertFlags(fields []parsedField) []Flag {
+func convertFlags(fields []parsedField, valueEnumDefaults map[string]string) []Flag {
 	var result []Flag
 	for _, f := range fields {
-		result = append(result, fieldToFlag(f))
+		result = append(result, fieldToFlag(f, valueEnumDefaults))
 	}
 	return result
 }

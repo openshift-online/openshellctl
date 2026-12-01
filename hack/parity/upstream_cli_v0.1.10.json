@@ -206,6 +206,7 @@
               "name": "expose_authorization_mode",
               "long": "expose-authorization-mode",
               "type": "CliServiceAuthorizationMode",
+              "default": "strip",
               "requires": [
                 "expose"
               ],
@@ -1119,6 +1120,7 @@
               "name": "authorization_mode",
               "long": "authorization-mode",
               "type": "CliServiceAuthorizationMode",
+              "default": "strip",
               "value_enum": true
             }
           ]
