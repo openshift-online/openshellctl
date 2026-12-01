@@ -142,7 +142,7 @@ func TestRenderSandboxGetTable(t *testing.T) {
 	s.ResourceVersion = 42
 	s.Labels = map[string]string{"b": "2", "a": "1"}
 	var b bytes.Buffer
-	if err := RenderSandboxGetTable(&b, s); err != nil {
+	if err := RenderSandboxGetTable(&b, s, nil); err != nil {
 		t.Fatal(err)
 	}
 	out := b.String()

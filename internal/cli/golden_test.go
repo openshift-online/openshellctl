@@ -224,11 +224,6 @@ func fixtureProviderToType(fp *fixtureProvider) *types.Provider {
 // the fix. The test allows the mismatch only while the gap persists and fails
 // when it no longer differs (so the entry can be removed).
 var knownGoldenGaps = map[string]string{
-	// sandbox get table: missing restart_policy, exit_code, restart_count,
-	// next_restart, main_process_instance (needs SDK field), policy_source
-	// (needs GetSandboxConfig RPC).
-	"upstream_sandbox_get.table": "MCS-1631",
-
 	// sandbox get json: missing 19 keys from sandbox_to_json +
 	// sandbox_detail_to_json; policy_source/revision/policy need
 	// GetSandboxConfig RPC not yet wired.
@@ -477,6 +472,7 @@ func TestGolden_UpstreamParity(t *testing.T) {
 			Args: []string{"sandbox", "get", "dev-workspace"},
 			SetupGW: func(gw *mock.MockGateway) {
 				gw.EXPECT().GetSandbox(gomock.Any(), "default", "dev-workspace").Return(sb, nil)
+				gw.EXPECT().GetSandboxConfig(gomock.Any(), "default", "dev-workspace").Return(&types.SandboxConfig{}, nil)
 			},
 			GoldenFile: "upstream_sandbox_get.table",
 		},
@@ -485,6 +481,7 @@ func TestGolden_UpstreamParity(t *testing.T) {
 			Args: []string{"sandbox", "get", "dev-workspace", "-o", "json"},
 			SetupGW: func(gw *mock.MockGateway) {
 				gw.EXPECT().GetSandbox(gomock.Any(), "default", "dev-workspace").Return(sb, nil)
+				gw.EXPECT().GetSandboxConfig(gomock.Any(), "default", "dev-workspace").Return(&types.SandboxConfig{}, nil)
 			},
 			GoldenFile: "upstream_sandbox_get.json",
 		},
@@ -654,6 +651,16 @@ func TestGolden_UpstreamDerivationIntegrity(t *testing.T) {
 		}
 		if !strings.Contains(string(data), "  Policy source:") {
 			t.Error("upstream_sandbox_get.table must contain 'Policy source:' line (run.rs:1843-1852)")
+		}
+	})
+
+	t.Run("sandbox_get_table_labels_trailing_space", func(t *testing.T) {
+		data, err := os.ReadFile("testdata/golden/upstream_sandbox_get.table")
+		if err != nil {
+			t.Fatalf("read golden: %v", err)
+		}
+		if !strings.Contains(string(data), "  Labels: \n") {
+			t.Error("upstream_sandbox_get.table Labels heading must have a trailing space (run.rs:1774)")
 		}
 	})
 

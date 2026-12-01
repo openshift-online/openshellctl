@@ -192,7 +192,7 @@ func newSandboxCreateCommand() *cobra.Command {
 
 				// (10) Output/attach policy.
 				if req.Output != "table" {
-					return renderSandbox(cmd, sb, req.Output)
+					return renderSandbox(cmd, sb, nil, req.Output)
 				}
 
 				if !willAttach {

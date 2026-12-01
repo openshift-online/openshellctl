@@ -93,7 +93,7 @@ func TestRenderSandbox_Formats(t *testing.T) {
 		cmd := &cobra.Command{}
 		var out bytes.Buffer
 		cmd.SetOut(&out)
-		if err := renderSandbox(cmd, s, format); err != nil {
+		if err := renderSandbox(cmd, s, nil, format); err != nil {
 			t.Fatalf("renderSandbox(%s): %v", format, err)
 		}
 		if !strings.Contains(out.String(), "sb") {

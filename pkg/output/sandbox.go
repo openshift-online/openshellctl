@@ -148,26 +148,124 @@ func RenderSandboxNames(w io.Writer, sandboxes []*types.Sandbox, allWorkspaces b
 	return err
 }
 
-// RenderSandboxGetTable writes the `sandbox get` detail table (run.rs:1314-1390).
-func RenderSandboxGetTable(w io.Writer, s *types.Sandbox) error {
+// RestartPolicyName returns the lowercase display name for a restart policy
+// (run.rs:1800-1808).
+func RestartPolicyName(p types.SandboxRestartPolicy) string {
+	switch p {
+	case types.SandboxRestartNever:
+		return "never"
+	case types.SandboxRestartOnFailure:
+		return "on-failure"
+	case types.SandboxRestartAlways:
+		return "always"
+	default:
+		return "never"
+	}
+}
+
+// ConfigRevision computes the revision to display from a SandboxConfig.
+// When the policy source is global, it prefers GlobalPolicyVersion, falling
+// back to PolicyVersion. Otherwise it uses PolicyVersion. Returns (0, false)
+// when no revision is available.
+func ConfigRevision(cfg *types.SandboxConfig) (uint32, bool) {
+	if cfg == nil {
+		return 0, false
+	}
+	switch cfg.PolicySource {
+	case types.PolicySourceGlobal:
+		if cfg.GlobalPolicyVersion > 0 {
+			return cfg.GlobalPolicyVersion, true
+		}
+		if cfg.PolicyVersion > 0 {
+			return cfg.PolicyVersion, true
+		}
+		return 0, false
+	default:
+		if cfg.PolicyVersion > 0 {
+			return cfg.PolicyVersion, true
+		}
+		return 0, false
+	}
+}
+
+// ShouldContinueOnConfigError returns true when a GetSandboxConfig failure
+// should be tolerated: the sandbox already has a ConfigurationAdmission with
+// a non-empty Error, so the config is known-bad and the table can still be
+// rendered with an empty config.
+func ShouldContinueOnConfigError(sb *types.Sandbox) bool {
+	ca := sb.Status.ConfigurationAdmission
+	return ca != nil && ca.Error != ""
+}
+
+// RenderSandboxGetTable writes the `sandbox get` detail table
+// (run.rs:1627-1876). A nil cfg is treated as an empty config (policy source
+// sandbox, no revision).
+func RenderSandboxGetTable(w io.Writer, s *types.Sandbox, cfg *types.SandboxConfig) error {
 	var b strings.Builder
 	b.WriteString("Sandbox:\n\n")
 	fmt.Fprintf(&b, "  Id: %s\n", orUnknown(s.ID))
 	fmt.Fprintf(&b, "  Name: %s\n", orUnknown(s.Name))
 	fmt.Fprintf(&b, "  Phase: %s\n", string(s.Status.Phase))
+
+	for _, c := range s.Status.Conditions {
+		if (c.Type == "ConfigurationReady" || c.Type == "DesiredConfigurationReady") &&
+			strings.EqualFold(c.Status, "false") {
+			fmt.Fprintf(&b, "  Configuration: %s: %s\n", c.Reason, c.Message)
+		}
+	}
+
+	if s.Status.ExitCode != nil {
+		fmt.Fprintf(&b, "  Exit Code: %d\n", *s.Status.ExitCode)
+	}
+
 	fmt.Fprintf(&b, "  Resource version: %d\n", s.ResourceVersion)
+	fmt.Fprintf(&b, "  Restart policy: %s\n", RestartPolicyName(s.Spec.RestartPolicy))
+	// The Go SDK does not expose the main process instance id.
+	b.WriteString("  Main process instance: -\n")
+
+	if s.Status.ExitCode != nil {
+		fmt.Fprintf(&b, "  Last exit code: %d\n", *s.Status.ExitCode)
+	} else {
+		b.WriteString("  Last exit code: -\n")
+	}
+
+	fmt.Fprintf(&b, "  Restart count: %d\n", s.Status.RestartCount)
+
+	if s.Status.NextRestartAtMs == 0 {
+		b.WriteString("  Next restart: -\n")
+	} else {
+		fmt.Fprintf(&b, "  Next restart: %s\n", FormatEpochMs(s.Status.NextRestartAtMs))
+	}
+
 	if len(s.Labels) > 0 {
-		b.WriteString("  Labels:\n")
+		b.WriteString("  Labels: \n")
 		for _, k := range sortedStringKeys(s.Labels) {
 			fmt.Fprintf(&b, "    %s: %s\n", k, s.Labels[k])
 		}
 	}
 	if len(s.Annotations) > 0 {
-		b.WriteString("  Annotations:\n")
+		b.WriteString("  Annotations: \n")
 		for _, k := range sortedStringKeys(s.Annotations) {
 			fmt.Fprintf(&b, "    %s: %s\n", k, s.Annotations[k])
 		}
 	}
+
+	if s.CreatedFromWorkloadTemplate != nil {
+		fmt.Fprintf(&b, "  Workload template: %s@%s\n",
+			s.CreatedFromWorkloadTemplate.Name,
+			s.CreatedFromWorkloadTemplate.ResourceVersion)
+	}
+
+	policySource := "sandbox"
+	if cfg != nil && cfg.PolicySource == types.PolicySourceGlobal {
+		policySource = "global"
+	}
+	fmt.Fprintf(&b, "  Policy source: %s\n", policySource)
+
+	if rev, ok := ConfigRevision(cfg); ok {
+		fmt.Fprintf(&b, "  Revision: %d\n", rev)
+	}
+
 	_, err := io.WriteString(w, b.String())
 	return err
 }

@@ -37,7 +37,11 @@ func newSandboxGetCommand() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				return renderSandbox(cmd, sb, format)
+				cfg, cfgErr := gw.GetSandboxConfig(cmd.Context(), ws, sbName)
+				if cfgErr != nil && !output.ShouldContinueOnConfigError(sb) {
+					return cfgErr
+				}
+				return renderSandbox(cmd, sb, cfg, format)
 			})
 		},
 	}
@@ -100,7 +104,7 @@ func newSandboxListCommand() *cobra.Command {
 }
 
 // renderSandbox renders one sandbox in the requested format.
-func renderSandbox(cmd *cobra.Command, sb *types.Sandbox, format string) error {
+func renderSandbox(cmd *cobra.Command, sb *types.Sandbox, cfg *types.SandboxConfig, format string) error {
 	out := cmd.OutOrStdout()
 	switch format {
 	case "json":
@@ -108,6 +112,6 @@ func renderSandbox(cmd *cobra.Command, sb *types.Sandbox, format string) error {
 	case "yaml":
 		return output.RenderSandboxYAML(out, sb)
 	default:
-		return output.RenderSandboxGetTable(out, sb)
+		return output.RenderSandboxGetTable(out, sb, cfg)
 	}
 }

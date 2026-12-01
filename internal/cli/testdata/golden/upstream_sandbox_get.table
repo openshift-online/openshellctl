@@ -9,6 +9,6 @@ Sandbox:
   Last exit code: -
   Restart count: 0
   Next restart: -
-  Labels:
+  Labels: 
     env: development
   Policy source: sandbox
