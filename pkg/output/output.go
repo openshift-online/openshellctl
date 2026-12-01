@@ -6,7 +6,6 @@ package output
 
 import (
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -190,10 +189,9 @@ func workloadTemplateMap(p *types.SandboxWorkloadTemplateProvenance) any {
 	if p == nil {
 		return nil
 	}
-	rv, _ := strconv.ParseUint(p.ResourceVersion, 10, 64)
 	return map[string]any{
 		"name":             p.Name,
-		"resource_version": rv,
+		"resource_version": p.ResourceVersion,
 	}
 }
 
