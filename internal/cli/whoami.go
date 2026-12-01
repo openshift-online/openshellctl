@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -42,15 +43,16 @@ func newWhoamiCommand() *cobra.Command {
 				return err
 			}
 
-			cmd.Println("Current User")
-			cmd.Println()
-			cmd.Printf("  Subject: %s\n", user.Subject)
+			w := cmd.OutOrStdout()
+			_, _ = fmt.Fprintln(w, "Current User")
+			_, _ = fmt.Fprintln(w)
+			_, _ = fmt.Fprintf(w, "  Subject: %s\n", user.Subject)
 			if user.DisplayName != "" {
-				cmd.Printf("  Name: %s\n", user.DisplayName)
+				_, _ = fmt.Fprintf(w, "  Name: %s\n", user.DisplayName)
 			}
-			cmd.Printf("  Provider: %s\n", user.IdentityProvider)
-			cmd.Printf("  Roles: %s\n", strings.Join(user.Roles, ", "))
-			cmd.Printf("  Scopes: %s\n", strings.Join(user.Scopes, ", "))
+			_, _ = fmt.Fprintf(w, "  Provider: %s\n", user.IdentityProvider)
+			_, _ = fmt.Fprintf(w, "  Roles: %s\n", strings.Join(user.Roles, ", "))
+			_, _ = fmt.Fprintf(w, "  Scopes: %s\n", strings.Join(user.Scopes, ", "))
 			return nil
 		},
 	}

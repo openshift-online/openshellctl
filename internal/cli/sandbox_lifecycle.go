@@ -31,7 +31,7 @@ func newSandboxStopCommand() *cobra.Command {
 				if _, err := sandbox.Stop(cmd.Context(), gw, ws, sbName, lifecycleTimeout()); err != nil {
 					return err
 				}
-				cmd.Printf("✓ Stopped sandbox %s\n", sbName)
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "✓ Stopped sandbox %s\n", sbName)
 				return nil
 			})
 		},
@@ -59,7 +59,7 @@ func newSandboxStartCommand() *cobra.Command {
 				if _, err := sandbox.Start(cmd.Context(), gw, ws, sbName, lifecycleTimeout()); err != nil {
 					return err
 				}
-				cmd.Printf("✓ Started sandbox %s\n", sbName)
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "✓ Started sandbox %s\n", sbName)
 				return nil
 			})
 		},
@@ -100,15 +100,16 @@ func newSandboxDeleteCommand() *cobra.Command {
 					Wait:        wait,
 					WaitTimeout: waitTimeout,
 				}
+				w := cmd.OutOrStdout()
 				err := sandbox.Delete(cmd.Context(), gw, nil, "", req, func(o sandbox.DeleteOutcome) {
 					if o.Deleted {
-						cmd.Printf("✓ Deleted sandbox %s\n", o.Name)
+						_, _ = fmt.Fprintf(w, "✓ Deleted sandbox %s\n", o.Name)
 					} else {
-						cmd.Printf("! Sandbox %s not found\n", o.Name)
+						_, _ = fmt.Fprintf(w, "! Sandbox %s not found\n", o.Name)
 					}
 				})
 				if errors.Is(err, sandbox.ErrNothingToDelete) {
-					cmd.Println(sandbox.NothingToDeleteMessage)
+					_, _ = fmt.Fprintln(w, sandbox.NothingToDeleteMessage)
 					return nil
 				}
 				return err
