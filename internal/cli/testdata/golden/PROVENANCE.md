@@ -10,7 +10,7 @@ rendering source, not by running the binary.
 | Golden file | Upstream file | Lines | Fixture | Assumptions |
 |---|---|---|---|---|
 | upstream_sandbox_list.table | run.rs | 2874-3022 | sandbox_list.json | None |
-| upstream_sandbox_list.json | run.rs, output.rs | 3034-3149, 44-63, 71-106 | sandbox_list.json | serde_json::to_string_pretty: 2-space indent, insertion-order keys (preserve_order active) |
+| upstream_sandbox_list.json | run.rs, output.rs | 3034-3149, 44-63, 71-106 | sandbox_list.json | serde_json::to_string_pretty, 2-space indent; key order not asserted (see Key ordering note) |
 | upstream_sandbox_list.yaml | run.rs, output.rs, noyalib ser.rs | 3034-3149, 71-106, 646-656, 688-821, 1388-1476, 1564-1610 | sandbox_list.json | noyalib defaults: 2-space indent, block style, auto scalar, compact_list_indent=false; openshell_core::yaml::to_string post-processing quotes timestamp-like strings |
 | upstream_sandbox_get.table | run.rs | 1627-1876 | sandbox_get.json | None. With a default GetSandboxConfigResponse (policy_source=UNSPECIFIED=0≠GLOBAL=2), prints "Policy source: sandbox". Trailing space after Labels: (run.rs:1774) and Annotations: (run.rs:1785). |
 | upstream_sandbox_get.json | run.rs | 3034-3149, 3326-3393 | sandbox_get.json | sandbox_detail_to_json adds 8 keys to the 17 from sandbox_to_json: restart_policy, main_process_instance_id, restart_count, next_restart_at_ms, main_process_started_at_ms, policy_source, revision, policy |
