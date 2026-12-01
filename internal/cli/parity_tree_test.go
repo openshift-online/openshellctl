@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -457,14 +458,19 @@ func staleFlagGapReason(
 	}
 
 	found := false
+	hidden := false
 	for _, uf := range upstream.Flags {
 		if uf.Long == flagLong {
 			found = true
+			hidden = uf.Hidden
 			break
 		}
 	}
 	if !found {
 		return "flag not found in upstream command"
+	}
+	if hidden {
+		return "flag is hidden upstream (parity tests skip hidden flags)"
 	}
 
 	cobraCmd, ok := cobraTree[cmdPath]
@@ -482,9 +488,11 @@ func staleFlagGapReason(
 // with synthetic inputs.
 func TestStaleFlagGapReason_Unit(t *testing.T) {
 	classifications := map[string]commandClassification{
-		"sandbox/create": {Status: statusImplemented},
-		"sandbox/delete": {Status: statusImplemented},
-		"sandbox/resume": {Status: statusUnimplemented, CardID: "MCS-1638"},
+		"sandbox/create":  {Status: statusImplemented},
+		"sandbox/delete":  {Status: statusImplemented},
+		"sandbox/resume":  {Status: statusUnimplemented, CardID: "MCS-1638"},
+		"sandbox/orphan":  {Status: statusImplemented},
+		"sandbox/nocobra": {Status: statusImplemented},
 	}
 
 	upstreamCmds := []upstreamTreeCmd{
@@ -495,6 +503,7 @@ func TestStaleFlagGapReason_Unit(t *testing.T) {
 				{Long: "name"},
 				{Long: "template"},
 				{Long: "verbose"},
+				{Long: "keep", Hidden: true},
 			},
 		},
 		{
@@ -502,6 +511,13 @@ func TestStaleFlagGapReason_Unit(t *testing.T) {
 			Name: "delete",
 			Flags: []upstreamTreeFlag{
 				{Long: "force"},
+			},
+		},
+		{
+			Path: []string{"sandbox", "nocobra"},
+			Name: "nocobra",
+			Flags: []upstreamTreeFlag{
+				{Long: "flag"},
 			},
 		},
 	}
@@ -559,6 +575,24 @@ func TestStaleFlagGapReason_Unit(t *testing.T) {
 			cmdPath:  "sandbox/create",
 			flagLong: "verbose",
 			wantMsg:  "flag is an upstream global flag",
+		},
+		{
+			name:     "command not found in upstream tree",
+			cmdPath:  "sandbox/orphan",
+			flagLong: "foo",
+			wantMsg:  "command not found in upstream tree",
+		},
+		{
+			name:     "command not in cobra tree",
+			cmdPath:  "sandbox/nocobra",
+			flagLong: "flag",
+			wantMsg:  "command not in cobra tree",
+		},
+		{
+			name:     "flag is hidden upstream",
+			cmdPath:  "sandbox/create",
+			flagLong: "keep",
+			wantMsg:  "flag is hidden upstream (parity tests skip hidden flags)",
 		},
 	}
 
@@ -730,11 +764,125 @@ var knownPositionalGaps = map[string]string{
 	"sandbox/exec":   "MCS-1628",
 	"sandbox/delete": "MCS-1629",
 	"sandbox/create": "MCS-1629",
+	"gateway/login":  "MCS-1715",
+	"gateway/logout": "MCS-1715",
+}
+
+// checkArgsValidator tests a cobra Args validator against upstream positional
+// expectations. It returns "" if the validator correctly accepts/rejects
+// the expected argument counts, or a mismatch reason.
+func checkArgsValidator(cmd *cobra.Command, positionals []parity.Positional) string {
+	if cmd.Args == nil && cmd.ValidArgsFunction == nil {
+		return "no Args validator"
+	}
+	if cmd.Args == nil {
+		return ""
+	}
+
+	requiredCount := 0
+	variadic := false
+	for _, p := range positionals {
+		if p.Required {
+			requiredCount++
+		}
+		if p.Last || p.NumArgs != "" || strings.Contains(p.Type, "Vec<") {
+			variadic = true
+		}
+	}
+	totalCount := len(positionals)
+
+	testCmd := &cobra.Command{Use: cmd.Use}
+
+	tooFew := requiredCount - 1
+	if tooFew < 0 {
+		tooFew = 0
+	}
+	exact := totalCount
+	if exact < 1 {
+		exact = 1
+	}
+	tooMany := totalCount + 2
+
+	if requiredCount > 0 && tooFew < requiredCount {
+		args := make([]string, tooFew)
+		for i := range args {
+			args[i] = "arg"
+		}
+		if err := cmd.Args(testCmd, args); err == nil {
+			return fmt.Sprintf("accepted %d args (too few, need %d required)", tooFew, requiredCount)
+		}
+	}
+
+	exactArgs := make([]string, exact)
+	for i := range exactArgs {
+		exactArgs[i] = "arg"
+	}
+	if err := cmd.Args(testCmd, exactArgs); err != nil {
+		return fmt.Sprintf("rejected %d args (expected acceptance): %v", exact, err)
+	}
+
+	if !variadic {
+		manyArgs := make([]string, tooMany)
+		for i := range manyArgs {
+			manyArgs[i] = "arg"
+		}
+		if err := cmd.Args(testCmd, manyArgs); err == nil {
+			return fmt.Sprintf("accepted %d args (too many, non-variadic with %d positionals)", tooMany, totalCount)
+		}
+	}
+
+	return ""
+}
+
+// TestCheckArgsValidator_Unit exercises the pure checkArgsValidator function.
+func TestCheckArgsValidator_Unit(t *testing.T) {
+	tests := []struct {
+		name        string
+		args        cobra.PositionalArgs
+		positionals []parity.Positional
+		wantOK      bool
+	}{
+		{
+			name:        "NoArgs with upstream positionals → mismatch",
+			args:        cobra.NoArgs,
+			positionals: []parity.Positional{{Name: "name", Required: true}},
+			wantOK:      false,
+		},
+		{
+			name:        "ExactArgs(1) with 1 required → match",
+			args:        cobra.ExactArgs(1),
+			positionals: []parity.Positional{{Name: "name", Required: true}},
+			wantOK:      true,
+		},
+		{
+			name:        "MinimumNArgs(1) with variadic → match",
+			args:        cobra.MinimumNArgs(1),
+			positionals: []parity.Positional{{Name: "files", Required: true, Type: "Vec<String>"}},
+			wantOK:      true,
+		},
+		{
+			name:        "nil args → mismatch (no validator)",
+			args:        nil,
+			positionals: []parity.Positional{{Name: "name"}},
+			wantOK:      false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := &cobra.Command{Use: "test", Args: tt.args}
+			result := checkArgsValidator(cmd, tt.positionals)
+			if tt.wantOK && result != "" {
+				t.Errorf("expected match, got mismatch: %s", result)
+			}
+			if !tt.wantOK && result == "" {
+				t.Error("expected mismatch, got match")
+			}
+		})
+	}
 }
 
 // TestParityTree_ImplementedCommandPositionals checks that upstream positional
-// arguments are present on implemented cobra commands. Commands without an
-// Args validator whose positionals are not in knownPositionalGaps fail.
+// arguments are present on implemented cobra commands.
 func TestParityTree_ImplementedCommandPositionals(t *testing.T) {
 	tree := loadUpstreamTree(t)
 	viper.Reset()
@@ -755,15 +903,16 @@ func TestParityTree_ImplementedCommandPositionals(t *testing.T) {
 		if !ok {
 			continue
 		}
-		if cobraCmd.Args != nil || cobraCmd.ValidArgsFunction != nil {
+		reason := checkArgsValidator(cobraCmd, upstream.Positionals)
+		if reason == "" {
 			matched++
 			continue
 		}
 		if cardID, ok := knownPositionalGaps[path]; ok {
-			t.Logf("command %q: upstream has %d positional(s) but cobra has no Args validator (tracked by %s)", path, len(upstream.Positionals), cardID)
+			t.Logf("command %q: %s (tracked by %s)", path, reason, cardID)
 			known++
 		} else {
-			t.Errorf("command %q: upstream has %d positional(s) but cobra has no Args validator — add to knownPositionalGaps or implement it", path, len(upstream.Positionals))
+			t.Errorf("command %q: %s — add to knownPositionalGaps or implement it", path, reason)
 			unknown++
 		}
 	}
@@ -811,6 +960,9 @@ func TestParityTree_ImplementedFlagShorts(t *testing.T) {
 				continue
 			}
 			f := cobraCmd.Flags().Lookup(uf.Long)
+			if f == nil {
+				f = cobraCmd.InheritedFlags().Lookup(uf.Long)
+			}
 			if f == nil {
 				continue
 			}
@@ -887,6 +1039,11 @@ var enforcedRequires = map[string]string{}
 // relatedFlags uses upstream (clap) naming: underscores for multi-word
 // flags. The function converts to cobra-style hyphens when checking
 // annotations.
+//
+// allUpstreamRequires (optional) maps flag long names to their requires
+// lists for the same command. When annotationKey is the required-together
+// key, a one-directional upstream requires (A→B but no B→A) must not
+// count as enforced by cobra's bidirectional annotation.
 func classifyUpstreamDeclaration(
 	cmdPath, flagLong string,
 	relatedFlags []string,
@@ -894,6 +1051,7 @@ func classifyUpstreamDeclaration(
 	cobraTree map[string]*cobra.Command,
 	knownGaps map[string]string,
 	enforcedMap map[string]string,
+	allUpstreamRequires map[string][]string,
 ) string {
 	key := cmdPath + "/" + flagLong
 
@@ -910,6 +1068,27 @@ func classifyUpstreamDeclaration(
 		}
 		if f != nil {
 			if groups, ok := f.Annotations[annotationKey]; ok && len(groups) > 0 {
+				isBidirectional := annotationKey == "cobra_annotation_required_if_others_set"
+				if isBidirectional && allUpstreamRequires != nil {
+					for _, rel := range relatedFlags {
+						relKebab := strings.ReplaceAll(rel, "_", "-")
+						reverseReqs := allUpstreamRequires[relKebab]
+						hasReverse := false
+						for _, rr := range reverseReqs {
+							if strings.ReplaceAll(rr, "_", "-") == flagLong {
+								hasReverse = true
+								break
+							}
+						}
+						if !hasReverse {
+							if _, ok := knownGaps[key]; ok {
+								return "known_gap"
+							}
+							return "unknown"
+						}
+					}
+				}
+
 				allCovered := true
 				for _, rel := range relatedFlags {
 					cobraRel := strings.ReplaceAll(rel, "_", "-")
@@ -976,12 +1155,13 @@ func TestClassifyUpstreamDeclaration_Unit(t *testing.T) {
 	}
 
 	tests := []struct {
-		name          string
-		cmdPath       string
-		flagLong      string
-		relatedFlags  []string
-		annotationKey string
-		want          string
+		name                string
+		cmdPath             string
+		flagLong            string
+		relatedFlags        []string
+		annotationKey       string
+		allUpstreamRequires map[string][]string
+		want                string
 	}{
 		{
 			name:          "enforced via cobra mutually-exclusive annotation",
@@ -1047,13 +1227,24 @@ func TestClassifyUpstreamDeclaration_Unit(t *testing.T) {
 			annotationKey: "cobra_annotation_mutually_exclusive",
 			want:          "unknown",
 		},
+		{
+			name:          "one-directional requires not enforced by bidirectional cobra",
+			cmdPath:       "gateway/add",
+			flagLong:      "oidc-client-id",
+			relatedFlags:  []string{"oidc_issuer"},
+			annotationKey: "cobra_annotation_required_if_others_set",
+			allUpstreamRequires: map[string][]string{
+				"oidc-client-id": {"oidc_issuer"},
+			},
+			want: "unknown",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := classifyUpstreamDeclaration(
 				tt.cmdPath, tt.flagLong, tt.relatedFlags, tt.annotationKey,
-				cobraTree, knownGaps, enforcedMap,
+				cobraTree, knownGaps, enforcedMap, tt.allUpstreamRequires,
 			)
 			if got != tt.want {
 				t.Errorf("classifyUpstreamDeclaration(%q, %q) = %q, want %q",
@@ -1132,7 +1323,7 @@ func TestParityTree_ImplementedFlagConflicts(t *testing.T) {
 			status := classifyUpstreamDeclaration(
 				path, uf.Long, uf.ConflictsWith,
 				"cobra_annotation_mutually_exclusive",
-				cobraTree, knownConflictGaps, enforcedConflicts,
+				cobraTree, knownConflictGaps, enforcedConflicts, nil,
 			)
 			switch status {
 			case "enforced":
@@ -1182,6 +1373,12 @@ func TestParityTree_ImplementedFlagRequires(t *testing.T) {
 		if upstream == nil {
 			continue
 		}
+		allReqs := map[string][]string{}
+		for _, uf := range upstream.Flags {
+			if len(uf.Requires) > 0 {
+				allReqs[uf.Long] = uf.Requires
+			}
+		}
 		for _, uf := range upstream.Flags {
 			if uf.Hidden || len(uf.Requires) == 0 {
 				continue
@@ -1190,7 +1387,7 @@ func TestParityTree_ImplementedFlagRequires(t *testing.T) {
 			status := classifyUpstreamDeclaration(
 				path, uf.Long, uf.Requires,
 				"cobra_annotation_required_if_others_set",
-				cobraTree, knownRequiresGaps, enforcedRequires,
+				cobraTree, knownRequiresGaps, enforcedRequires, allReqs,
 			)
 			switch status {
 			case "enforced":
@@ -1213,7 +1410,8 @@ func TestParityTree_ImplementedFlagRequires(t *testing.T) {
 //
 
 var knownDefaultGaps = map[string]string{
-	"sandbox/create/output": "MCS-1629",
+	"sandbox/create/output":      "MCS-1629",
+	"gateway/add/oidc-client-id": "MCS-1715",
 }
 
 // defaultsEquivalent returns true if the upstream and cobra defaults are
@@ -1267,6 +1465,9 @@ func TestParityTree_ImplementedFlagDefaults(t *testing.T) {
 				continue
 			}
 			f := cobraCmd.Flags().Lookup(uf.Long)
+			if f == nil {
+				f = cobraCmd.InheritedFlags().Lookup(uf.Long)
+			}
 			if f == nil {
 				continue
 			}
@@ -1339,7 +1540,7 @@ func TestParityTree_NoStaleKnownConflictGaps(t *testing.T) {
 		status := classifyUpstreamDeclaration(
 			cmdPath, flagLong, conflictsWith,
 			"cobra_annotation_mutually_exclusive",
-			cobraTree, nil, enforcedConflicts,
+			cobraTree, nil, enforcedConflicts, nil,
 		)
 		if status == "enforced" {
 			t.Errorf("knownConflictGaps[%q] (card %s): conflict now enforced — remove from gap map", key, cardID)
@@ -1396,10 +1597,16 @@ func TestParityTree_NoStaleKnownRequiresGaps(t *testing.T) {
 			continue
 		}
 
+		allReqs := map[string][]string{}
+		for _, uf := range upstream.Flags {
+			if len(uf.Requires) > 0 {
+				allReqs[uf.Long] = uf.Requires
+			}
+		}
 		status := classifyUpstreamDeclaration(
 			cmdPath, flagLong, requires,
 			"cobra_annotation_required_if_others_set",
-			cobraTree, nil, enforcedRequires,
+			cobraTree, nil, enforcedRequires, allReqs,
 		)
 		if status == "enforced" {
 			t.Errorf("knownRequiresGaps[%q] (card %s): requires now enforced — remove from gap map", key, cardID)
@@ -2108,8 +2315,8 @@ func TestParityTree_NoStaleKnownPositionalGaps(t *testing.T) {
 			t.Errorf("knownPositionalGaps[%q] (card %s): command not in cobra tree — stale entry", cmdPath, cardID)
 			continue
 		}
-		if cobraCmd.Args != nil || cobraCmd.ValidArgsFunction != nil {
-			t.Errorf("knownPositionalGaps[%q] (card %s): command now has Args validator — remove from gap map", cmdPath, cardID)
+		if reason := checkArgsValidator(cobraCmd, upstream.Positionals); reason == "" {
+			t.Errorf("knownPositionalGaps[%q] (card %s): positionals now correctly validated — remove from gap map", cmdPath, cardID)
 		}
 	}
 }
