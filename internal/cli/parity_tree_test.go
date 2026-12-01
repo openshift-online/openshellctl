@@ -1057,24 +1057,27 @@ func TestClassifyUpstreamDeclaration_Unit(t *testing.T) {
 // internal/cli package test files.
 func TestEnforcedMaps_TestFunctionsExist(t *testing.T) {
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi os.FileInfo) bool {
-		return strings.HasSuffix(fi.Name(), "_test.go")
-	}, 0)
+	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatalf("parsing test files: %v", err)
+		t.Fatalf("reading directory: %v", err)
 	}
 
 	testFuncs := map[string]bool{}
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
-			for _, decl := range file.Decls {
-				fn, ok := decl.(*ast.FuncDecl)
-				if !ok {
-					continue
-				}
-				if strings.HasPrefix(fn.Name.Name, "Test") {
-					testFuncs[fn.Name.Name] = true
-				}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, entry.Name(), nil, 0)
+		if err != nil {
+			t.Fatalf("parsing %s: %v", entry.Name(), err)
+		}
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			if strings.HasPrefix(fn.Name.Name, "Test") {
+				testFuncs[fn.Name.Name] = true
 			}
 		}
 	}
@@ -1284,7 +1287,7 @@ func TestParityTree_NoStaleKnownConflictGaps(t *testing.T) {
 	cobraTree := collectCobraTree(root)
 
 	for key, cardID := range knownConflictGaps {
-		parts := strings.SplitN(key, "/", -1)
+		parts := strings.Split(key, "/")
 		flagLong := parts[len(parts)-1]
 		cmdPath := strings.Join(parts[:len(parts)-1], "/")
 
@@ -1344,7 +1347,7 @@ func TestParityTree_NoStaleKnownRequiresGaps(t *testing.T) {
 	cobraTree := collectCobraTree(root)
 
 	for key, cardID := range knownRequiresGaps {
-		parts := strings.SplitN(key, "/", -1)
+		parts := strings.Split(key, "/")
 		flagLong := parts[len(parts)-1]
 		cmdPath := strings.Join(parts[:len(parts)-1], "/")
 
@@ -1411,7 +1414,7 @@ func TestParityTree_NoStaleKnownDefaultGaps(t *testing.T) {
 	}
 
 	for key, cardID := range knownDefaultGaps {
-		parts := strings.SplitN(key, "/", -1)
+		parts := strings.Split(key, "/")
 		flagLong := parts[len(parts)-1]
 		cmdPath := strings.Join(parts[:len(parts)-1], "/")
 
@@ -1478,7 +1481,7 @@ func TestParityTree_NoStaleKnownShortFlagGaps(t *testing.T) {
 	}
 
 	for key, cardID := range knownShortFlagGaps {
-		parts := strings.SplitN(key, "/", -1)
+		parts := strings.Split(key, "/")
 		flagLong := parts[len(parts)-1]
 		cmdPath := strings.Join(parts[:len(parts)-1], "/")
 
