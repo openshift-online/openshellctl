@@ -443,6 +443,163 @@ var knownFlagGaps = map[string]map[string]string{
 	},
 }
 
+// staleFlagGapReason returns a non-empty reason if a knownFlagGaps entry is
+// stale: the command is not classified as implemented, the flag does not exist
+// upstream, or cobra now registers the flag. Pure function for table-testing.
+func staleFlagGapReason(
+	cmdPath, flagLong string,
+	classifications map[string]commandClassification,
+	upstreamCmds []upstreamTreeCmd,
+	cobraTree map[string]*cobra.Command,
+	globalFlags map[string]bool,
+) string {
+	class, ok := classifications[cmdPath]
+	if !ok {
+		return "command path not classified"
+	}
+	if class.Status != "implemented" {
+		return "command not classified as implemented"
+	}
+
+	upstream := findUpstreamLeaf(upstreamCmds, cmdPath)
+	if upstream == nil {
+		return "command not found in upstream tree"
+	}
+
+	found := false
+	for _, uf := range upstream.Flags {
+		if uf.Long == flagLong {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return "flag not found in upstream command"
+	}
+
+	cobraCmd, ok := cobraTree[cmdPath]
+	if !ok {
+		return "command not in cobra tree"
+	}
+	if cobraCmd.Flags().Lookup(flagLong) != nil || cobraCmd.InheritedFlags().Lookup(flagLong) != nil {
+		return "flag now registered in cobra (gap closed)"
+	}
+
+	return ""
+}
+
+// TestStaleFlagGapReason_Unit exercises the pure staleFlagGapReason function
+// with synthetic inputs.
+func TestStaleFlagGapReason_Unit(t *testing.T) {
+	classifications := map[string]commandClassification{
+		"sandbox/create": {Status: "implemented"},
+		"sandbox/delete": {Status: "implemented"},
+		"sandbox/resume": {Status: "unimplemented", CardID: "MCS-1638"},
+	}
+
+	upstreamCmds := []upstreamTreeCmd{
+		{
+			Path: []string{"sandbox", "create"},
+			Name: "create",
+			Flags: []upstreamTreeFlag{
+				{Long: "name"},
+				{Long: "template"},
+			},
+		},
+		{
+			Path: []string{"sandbox", "delete"},
+			Name: "delete",
+			Flags: []upstreamTreeFlag{
+				{Long: "force"},
+			},
+		},
+	}
+
+	deleteCmd := &cobra.Command{Use: "delete"}
+	deleteCmd.Flags().Bool("force", false, "")
+
+	cobraTree := map[string]*cobra.Command{
+		"sandbox/create": {Use: "create"},
+		"sandbox/delete": deleteCmd,
+	}
+
+	globalFlags := map[string]bool{}
+
+	tests := []struct {
+		name     string
+		cmdPath  string
+		flagLong string
+		wantMsg  string
+	}{
+		{
+			name:     "valid gap",
+			cmdPath:  "sandbox/create",
+			flagLong: "template",
+			wantMsg:  "",
+		},
+		{
+			name:     "command not classified",
+			cmdPath:  "sandbox/unknown",
+			flagLong: "foo",
+			wantMsg:  "command path not classified",
+		},
+		{
+			name:     "command not implemented",
+			cmdPath:  "sandbox/resume",
+			flagLong: "foo",
+			wantMsg:  "command not classified as implemented",
+		},
+		{
+			name:     "flag not in upstream",
+			cmdPath:  "sandbox/create",
+			flagLong: "nonexistent-flag",
+			wantMsg:  "flag not found in upstream command",
+		},
+		{
+			name:     "flag now registered (gap closed)",
+			cmdPath:  "sandbox/delete",
+			flagLong: "force",
+			wantMsg:  "flag now registered in cobra (gap closed)",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := staleFlagGapReason(tt.cmdPath, tt.flagLong, classifications, upstreamCmds, cobraTree, globalFlags)
+			if got != tt.wantMsg {
+				t.Errorf("staleFlagGapReason(%q, %q) = %q, want %q", tt.cmdPath, tt.flagLong, got, tt.wantMsg)
+			}
+		})
+	}
+}
+
+// TestParityTree_NoStaleKnownFlagGaps ensures every knownFlagGaps entry is
+// still a real gap. Flags that have been implemented, removed upstream, or
+// whose command is no longer classified as implemented must be cleaned up.
+func TestParityTree_NoStaleKnownFlagGaps(t *testing.T) {
+	tree := loadUpstreamTree(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	root := NewRootCommand()
+	cobraTree := collectCobraTree(root)
+
+	globalFlags := map[string]bool{}
+	for _, gf := range tree.GlobalFlags {
+		if gf.Long != "" {
+			globalFlags[gf.Long] = true
+		}
+	}
+
+	for cmdPath, flags := range knownFlagGaps {
+		for flagLong, cardID := range flags {
+			reason := staleFlagGapReason(cmdPath, flagLong, upstreamCommandClassifications, tree.Commands, cobraTree, globalFlags)
+			if reason != "" {
+				t.Errorf("knownFlagGaps[%q][%q] (card %s) is stale: %s — remove it", cmdPath, flagLong, cardID, reason)
+			}
+		}
+	}
+}
+
 // TestParityTree_ImplementedCommandFlagsExist verifies that every non-hidden
 // upstream flag exists on the cobra command for implemented commands. Known
 // gaps are tracked in knownFlagGaps with their card ID; unknown gaps fail.
