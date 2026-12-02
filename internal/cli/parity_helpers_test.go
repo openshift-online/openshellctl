@@ -948,8 +948,91 @@ func TestClassifyArgGroup_Unit(t *testing.T) {
 	mutexCmd.Flags().Bool("credential", false, "")
 	mutexCmd.MarkFlagsMutuallyExclusive("from-gcloud-adc", "credential")
 
+	// (a) required+exclusive with both annotations over all three members → enforced
+	bothCmd := &cobra.Command{Use: "both"}
+	bothCmd.Flags().Bool("alpha", false, "")
+	bothCmd.Flags().Bool("beta", false, "")
+	bothCmd.Flags().Bool("gamma", false, "")
+	bothCmd.MarkFlagsOneRequired("alpha", "beta", "gamma")
+	bothCmd.MarkFlagsMutuallyExclusive("alpha", "beta", "gamma")
+
+	// (b) same group with only the one-required annotation → NOT enforced
+	oneReqOnlyCmd := &cobra.Command{Use: "onereq"}
+	oneReqOnlyCmd.Flags().Bool("alpha", false, "")
+	oneReqOnlyCmd.Flags().Bool("beta", false, "")
+	oneReqOnlyCmd.Flags().Bool("gamma", false, "")
+	oneReqOnlyCmd.MarkFlagsOneRequired("alpha", "beta", "gamma")
+
+	// (c) same group with only the mutually-exclusive annotation → NOT enforced
+	mutexOnlyCmd := &cobra.Command{Use: "mutex"}
+	mutexOnlyCmd.Flags().Bool("alpha", false, "")
+	mutexOnlyCmd.Flags().Bool("beta", false, "")
+	mutexOnlyCmd.Flags().Bool("gamma", false, "")
+	mutexOnlyCmd.MarkFlagsMutuallyExclusive("alpha", "beta", "gamma")
+
+	// (d) required, multiple with one-required over all members → enforced
+	reqMultiCmd := &cobra.Command{Use: "reqmulti"}
+	reqMultiCmd.Flags().Bool("alpha", false, "")
+	reqMultiCmd.Flags().Bool("beta", false, "")
+	reqMultiCmd.Flags().Bool("gamma", false, "")
+	reqMultiCmd.MarkFlagsOneRequired("alpha", "beta", "gamma")
+
+	// (e) required, multiple where one-required covers only two of three → NOT enforced
+	reqMultiPartialCmd := &cobra.Command{Use: "reqmultipartial"}
+	reqMultiPartialCmd.Flags().Bool("alpha", false, "")
+	reqMultiPartialCmd.Flags().Bool("beta", false, "")
+	reqMultiPartialCmd.Flags().Bool("gamma", false, "")
+	reqMultiPartialCmd.MarkFlagsOneRequired("alpha", "beta")
+
+	// (f) optional exclusive with mutually-exclusive over all members → enforced
+	optExclCmd := &cobra.Command{Use: "optexcl"}
+	optExclCmd.Flags().Bool("alpha", false, "")
+	optExclCmd.Flags().Bool("beta", false, "")
+	optExclCmd.Flags().Bool("gamma", false, "")
+	optExclCmd.MarkFlagsMutuallyExclusive("alpha", "beta", "gamma")
+
+	// (g) optional exclusive where members split across two separate groups → NOT enforced
+	splitGroupCmd := &cobra.Command{Use: "splitgroup"}
+	splitGroupCmd.Flags().Bool("alpha", false, "")
+	splitGroupCmd.Flags().Bool("beta", false, "")
+	splitGroupCmd.Flags().Bool("gamma", false, "")
+	splitGroupCmd.MarkFlagsMutuallyExclusive("alpha", "beta")
+	splitGroupCmd.MarkFlagsMutuallyExclusive("beta", "gamma")
+
+	// (h) optional, multiple with all member flags present → enforced
+	optMultiCmd := &cobra.Command{Use: "optmulti"}
+	optMultiCmd.Flags().Bool("alpha", false, "")
+	optMultiCmd.Flags().Bool("beta", false, "")
+	optMultiCmd.Flags().Bool("gamma", false, "")
+
+	// (i) optional, multiple with one member flag missing → NOT enforced
+	optMultiMissingCmd := &cobra.Command{Use: "optmultimissing"}
+	optMultiMissingCmd.Flags().Bool("alpha", false, "")
+	optMultiMissingCmd.Flags().Bool("beta", false, "")
+
+	// (j) underscore-to-hyphen matching
+	underscoreCmd := &cobra.Command{Use: "underscore"}
+	underscoreCmd.Flags().Bool("my-flag", false, "")
+	underscoreCmd.Flags().Bool("your-flag", false, "")
+	underscoreCmd.MarkFlagsMutuallyExclusive("my-flag", "your-flag")
+
 	cobraTree := map[string]*cobra.Command{
-		"provider/create": mutexCmd,
+		"provider/create":   mutexCmd,
+		"test/both":         bothCmd,
+		"test/onereq":       oneReqOnlyCmd,
+		"test/mutex":        mutexOnlyCmd,
+		"test/reqmulti":     reqMultiCmd,
+		"test/reqmultipart": reqMultiPartialCmd,
+		"test/optexcl":      optExclCmd,
+		"test/splitgroup":   splitGroupCmd,
+		"test/optmulti":     optMultiCmd,
+		"test/optmultimiss": optMultiMissingCmd,
+		"test/underscore":   underscoreCmd,
+	}
+
+	localGaps := map[string]string{
+		"provider/create/cred_source": "MCS-1663",
+		"test/gapped/grp":             "MCS-9999",
 	}
 
 	tests := []struct {
@@ -987,11 +1070,151 @@ func TestClassifyArgGroup_Unit(t *testing.T) {
 			},
 			want: "unknown",
 		},
+		// --- New subtests (a)–(l) ---
+		{
+			name:    "(a) required+exclusive with both annotations: enforced",
+			cmdPath: "test/both",
+			ag: parity.ArgGroup{
+				Name:     "choice",
+				Args:     []string{"alpha", "beta", "gamma"},
+				Required: true,
+				Multiple: false,
+			},
+			want: "enforced",
+		},
+		{
+			name:    "(b) required+exclusive with only one-required: NOT enforced",
+			cmdPath: "test/onereq",
+			ag: parity.ArgGroup{
+				Name:     "choice",
+				Args:     []string{"alpha", "beta", "gamma"},
+				Required: true,
+				Multiple: false,
+			},
+			want: "unknown",
+		},
+		{
+			name:    "(c) required+exclusive with only mutually-exclusive: NOT enforced",
+			cmdPath: "test/mutex",
+			ag: parity.ArgGroup{
+				Name:     "choice",
+				Args:     []string{"alpha", "beta", "gamma"},
+				Required: true,
+				Multiple: false,
+			},
+			want: "unknown",
+		},
+		{
+			name:    "(d) required+multiple with one-required over all: enforced",
+			cmdPath: "test/reqmulti",
+			ag: parity.ArgGroup{
+				Name:     "sources",
+				Args:     []string{"alpha", "beta", "gamma"},
+				Required: true,
+				Multiple: true,
+			},
+			want: "enforced",
+		},
+		{
+			name:    "(e) required+multiple one-required covers only 2 of 3: NOT enforced",
+			cmdPath: "test/reqmultipart",
+			ag: parity.ArgGroup{
+				Name:     "sources",
+				Args:     []string{"alpha", "beta", "gamma"},
+				Required: true,
+				Multiple: true,
+			},
+			want: "unknown",
+		},
+		{
+			name:    "(f) optional+exclusive with mutually-exclusive over all: enforced",
+			cmdPath: "test/optexcl",
+			ag: parity.ArgGroup{
+				Name:     "output",
+				Args:     []string{"alpha", "beta", "gamma"},
+				Required: false,
+				Multiple: false,
+			},
+			want: "enforced",
+		},
+		{
+			name:    "(g) optional+exclusive split across two cobra groups: NOT enforced",
+			cmdPath: "test/splitgroup",
+			ag: parity.ArgGroup{
+				Name:     "output",
+				Args:     []string{"alpha", "beta", "gamma"},
+				Required: false,
+				Multiple: false,
+			},
+			want: "unknown",
+		},
+		{
+			name:    "(h) optional+multiple all flags present no annotations: enforced",
+			cmdPath: "test/optmulti",
+			ag: parity.ArgGroup{
+				Name:     "extras",
+				Args:     []string{"alpha", "beta", "gamma"},
+				Required: false,
+				Multiple: true,
+			},
+			want: "enforced",
+		},
+		{
+			name:    "(i) optional+multiple one flag missing: NOT enforced",
+			cmdPath: "test/optmultimiss",
+			ag: parity.ArgGroup{
+				Name:     "extras",
+				Args:     []string{"alpha", "beta", "gamma"},
+				Required: false,
+				Multiple: true,
+			},
+			want: "unknown",
+		},
+		{
+			name:    "(j) underscore upstream name matched to hyphen cobra flag",
+			cmdPath: "test/underscore",
+			ag: parity.ArgGroup{
+				Name:     "style",
+				Args:     []string{"my_flag", "your_flag"},
+				Required: false,
+				Multiple: false,
+			},
+			want: "enforced",
+		},
+		{
+			name:    "(k) not-enforced group in knownGaps → known_gap",
+			cmdPath: "test/gapped",
+			ag: parity.ArgGroup{
+				Name: "grp",
+				Args: []string{"x", "y"},
+			},
+			want: "known_gap",
+		},
+		{
+			name:    "(k2) not-enforced group NOT in knownGaps → unknown",
+			cmdPath: "test/nogap",
+			ag: parity.ArgGroup{
+				Name: "grp",
+				Args: []string{"x", "y"},
+			},
+			want: "unknown",
+		},
+		{
+			name:    "(l) command missing from cobra tree",
+			cmdPath: "test/nonexistent",
+			ag: parity.ArgGroup{
+				Name:     "grp",
+				Args:     []string{"a", "b"},
+				Required: true,
+				Multiple: false,
+			},
+			want: "unknown",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := classifyArgGroup(tt.cmdPath, tt.ag, cobraTree, knownArgGroupGaps)
+			got := classifyArgGroup(tt.cmdPath, tt.ag, cobraTree, localGaps)
 			if got != tt.want {
 				t.Errorf("classifyArgGroup(%q, %q) = %q, want %q", tt.cmdPath, tt.ag.Name, got, tt.want)
 			}
