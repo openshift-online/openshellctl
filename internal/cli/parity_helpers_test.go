@@ -7,10 +7,12 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
+	pflag "github.com/spf13/pflag"
 
 	"github.com/openshift-online/openshellctl/internal/parity"
 )
@@ -387,6 +389,56 @@ func classifyUpstreamDeclaration(
 	return "unknown"
 }
 
+// argGroupMemberFlag looks up the cobra flag for an upstream member name,
+// converting underscores to hyphens. Returns nil if the flag does not exist.
+func argGroupMemberFlag(cmd *cobra.Command, upstreamName string) *pflag.Flag {
+	return cmd.Flags().Lookup(strings.ReplaceAll(upstreamName, "_", "-"))
+}
+
+// argGroupCoveredBy reports whether a single cobra annotation key contains a
+// group string that includes every member of the upstream arg group. Each
+// member flag must exist on the command and carry an annotation entry whose
+// space-separated names are a superset of the upstream members (in
+// hyphen-case).
+func argGroupCoveredBy(cmd *cobra.Command, members []string, annotationKey string) bool {
+	kebabMembers := make([]string, len(members))
+	for i, m := range members {
+		kebabMembers[i] = strings.ReplaceAll(m, "_", "-")
+	}
+
+	for _, km := range kebabMembers {
+		f := cmd.Flags().Lookup(km)
+		if f == nil {
+			return false
+		}
+		groups, ok := f.Annotations[annotationKey]
+		if !ok {
+			return false
+		}
+		found := false
+		for _, g := range groups {
+			names := strings.Split(g, " ")
+			if slices.Contains(names, km) && containsAll(names, kebabMembers) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+func containsAll(haystack, needles []string) bool {
+	for _, n := range needles {
+		if !slices.Contains(haystack, n) {
+			return false
+		}
+	}
+	return true
+}
+
 // classifyArgGroup decides whether a single upstream arg group is enforced,
 // a known gap, or unknown. Pure function for table-testing.
 func classifyArgGroup(
@@ -404,75 +456,31 @@ func classifyArgGroup(
 		return "unknown"
 	}
 
-	if ag.Required && !ag.Multiple {
-		allPresent := true
-		for _, member := range ag.Args {
-			memberKebab := strings.ReplaceAll(member, "_", "-")
-			f := cobraCmd.Flags().Lookup(memberKebab)
-			if f == nil {
-				allPresent = false
-				break
+	for _, member := range ag.Args {
+		if argGroupMemberFlag(cobraCmd, member) == nil {
+			if _, ok := knownGaps[key]; ok {
+				return "known_gap"
 			}
-			groups, hasAnno := f.Annotations["cobra_annotation_one_required"]
-			if !hasAnno || len(groups) == 0 {
-				allPresent = false
-				break
-			}
-			found := false
-			for _, g := range groups {
-				for _, name := range strings.Split(g, " ") {
-					for _, other := range ag.Args {
-						if name == strings.ReplaceAll(other, "_", "-") && name != memberKebab {
-							found = true
-						}
-					}
-				}
-			}
-			if !found {
-				allPresent = false
-				break
-			}
-		}
-		if allPresent {
-			return "enforced"
+			return "unknown"
 		}
 	}
 
-	if !ag.Multiple {
-		allMutex := true
-		for _, member := range ag.Args {
-			memberKebab := strings.ReplaceAll(member, "_", "-")
-			f := cobraCmd.Flags().Lookup(memberKebab)
-			if f == nil {
-				allMutex = false
-				break
-			}
-			groups, hasAnno := f.Annotations["cobra_annotation_mutually_exclusive"]
-			if !hasAnno || len(groups) == 0 {
-				allMutex = false
-				break
-			}
-			covered := 0
-			for _, g := range groups {
-				for _, name := range strings.Split(g, " ") {
-					for _, other := range ag.Args {
-						otherKebab := strings.ReplaceAll(other, "_", "-")
-						if name == otherKebab && name != memberKebab {
-							covered++
-						}
-					}
-				}
-			}
-			if covered < len(ag.Args)-1 {
-				allMutex = false
-				break
-			}
-		}
-		if allMutex {
-			return "enforced"
-		}
+	enforced := false
+	switch {
+	case ag.Required && !ag.Multiple:
+		enforced = argGroupCoveredBy(cobraCmd, ag.Args, "cobra_annotation_one_required") &&
+			argGroupCoveredBy(cobraCmd, ag.Args, "cobra_annotation_mutually_exclusive")
+	case ag.Required && ag.Multiple:
+		enforced = argGroupCoveredBy(cobraCmd, ag.Args, "cobra_annotation_one_required")
+	case !ag.Required && !ag.Multiple:
+		enforced = argGroupCoveredBy(cobraCmd, ag.Args, "cobra_annotation_mutually_exclusive")
+	default:
+		enforced = true
 	}
 
+	if enforced {
+		return "enforced"
+	}
 	if _, ok := knownGaps[key]; ok {
 		return "known_gap"
 	}
