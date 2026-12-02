@@ -1,0 +1,13 @@
+{
+  "id": "prov-001",
+  "name": "my-openai",
+  "workspace": "default",
+  "type": "openai",
+  "created_at": "2026-11-15T10:30:00Z",
+  "resource_version": 5,
+  "spec": {
+    "credentials": {"api_key": "sk-redacted"},
+    "config": {"model": "gpt-4"},
+    "credential_handles": {}
+  }
+}

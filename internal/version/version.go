@@ -29,7 +29,7 @@ var (
 
 // defaultOpenShellPin is the compiled-in fallback pin, kept in sync with
 // hack/openshell-pin (enforced by make verify-pin).
-const defaultOpenShellPin = "v0.1.5"
+const defaultOpenShellPin = "v0.1.10"
 
 // semverRE matches a canonical semver string with a leading "v" — the minimal
 // shape produced by debug.BuildInfo.Main.Version for module-aware builds. Used
@@ -55,7 +55,7 @@ func Set(version, commit, openshellPin, installMethod string) {
 }
 
 // sdkModulePath is the module path of the upstream Go SDK dependency.
-const sdkModulePath = "github.com/NVIDIA/OpenShell/sdk/go"
+const sdkModulePath = "github.com/ai-openshell/sdk-go"
 
 // Info is the resolved build metadata.
 type Info struct {

@@ -1,0 +1,29 @@
+{
+  "id": "sb-abc123",
+  "name": "dev-workspace",
+  "workspace": "default",
+  "host_key_fingerprint": "",
+  "labels": {
+    "env": "development"
+  },
+  "annotations": {},
+  "resource_version": 0,
+  "created_at": "2026-11-15 10:30:00",
+  "phase": "Ready",
+  "current_policy_version": 0,
+  "exit_code": null,
+  "conditions": [],
+  "endpoint_statuses": [],
+  "last_token_grant_failure": null,
+  "configuration_admission": null,
+  "provisioning": null,
+  "created_from_workload_template": null,
+  "restart_policy": "never",
+  "main_process_instance_id": "",
+  "restart_count": 0,
+  "next_restart_at_ms": 0,
+  "main_process_started_at_ms": 0,
+  "policy_source": "sandbox",
+  "revision": null,
+  "policy": null
+}

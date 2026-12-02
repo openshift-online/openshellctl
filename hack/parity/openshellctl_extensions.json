@@ -1,13 +1,40 @@
 {
-  "note": "openshellctl-only flags not present in the upstream openshell CLI at the pinned version. See hack/parity/sandbox_flags_v0.1.3.json for upstream flags. parity_test.go confirms every flag on an implemented subcommand (see implementedSubcommands in parity_test.go) appears in exactly one of the two files.",
+  "note": "openshellctl-only commands and flags not present in the upstream openshell CLI. The 'extension_commands' list enumerates command paths that exist only in openshellctl (no upstream equivalent). The 'subcommands' section lists extension flags on shared commands keyed by full slash-separated command paths (e.g. sandbox/create, provider/list). parity_tree_test.go reads 'extension_commands' to validate the cobra tree.",
+  "extension_commands": [
+    "update",
+    "token",
+    "token/show",
+    "token/refresh",
+    "token/inspect",
+    "login",
+    "version"
+  ],
   "commands": {
     "update": {
-      "note": "openshellctl-only; upstream openshell Rust CLI has no self-update command (checked crates/openshell-cli/src/main.rs at v0.1.5). Ticket: 0005.",
+      "note": "openshellctl-only; upstream openshell Rust CLI has no self-update command (checked crates/openshell-cli/src/main.rs at v0.1.10). Ticket: 0005.",
       "flags": [
         {"long": "version", "type": "string", "note": "release tag to install (accepts vX.Y.Z or X.Y.Z)"},
         {"long": "prerelease", "type": "bool", "note": "allow pre-release selection"},
         {"long": "check", "type": "bool", "note": "report only, do not download"}
       ]
+    },
+    "token": {
+      "note": "openshellctl-only; wraps gateway OIDC token operations."
+    },
+    "token/show": {
+      "note": "openshellctl-only; prints current access token."
+    },
+    "token/refresh": {
+      "note": "openshellctl-only; forces token refresh."
+    },
+    "token/inspect": {
+      "note": "openshellctl-only; decodes and displays token claims."
+    },
+    "login": {
+      "note": "openshellctl-only; alias/shortcut for gateway login."
+    },
+    "version": {
+      "note": "openshellctl-only; prints build version, commit, and pinned upstream tag."
     }
   },
   "persistent_flags": {
@@ -17,20 +44,71 @@
     ]
   },
   "subcommands": {
-    "create": [
+    "sandbox/create": [
       {"long": "file", "short": "f", "type": "string", "note": "manifest input (- for stdin, or an http(s):// URL as of ROSAENG-74491 — openshellctl-only, no upstream Rust CLI equivalent); docs/plans/0002-openshell-go-client-plan.md:585"},
       {"long": "replace", "type": "bool", "note": "ROSAENG-68832"},
       {"long": "replace-timeout", "type": "duration", "default": "5m", "note": "ROSAENG-68832"},
       {"long": "param", "short": "p", "type": "stringArray", "repeatable": true, "note": "ROSAENG-74244; oc process --param convention"},
       {"long": "param-file", "type": "stringArray", "repeatable": true, "note": "ROSAENG-74244; oc process --param-file convention"},
       {"long": "parameters", "type": "bool", "note": "ROSAENG-74244; oc process --parameters convention"},
-      {"long": "ignore-unknown-parameters", "type": "bool", "note": "ROSAENG-74244; oc process --ignore-unknown-parameters convention"}
+      {"long": "ignore-unknown-parameters", "type": "bool", "note": "ROSAENG-74244; oc process --ignore-unknown-parameters convention"},
+      {"long": "keep", "type": "bool", "note": "upstream hides this flag; openshellctl deliberately exposes it"}
     ],
-    "list": [
+    "sandbox/list": [
       {"long": "limit", "type": "int", "default": "100", "note": "openshellctl page-size hint; upstream uses --page-size/--page-token for single-page pagination, openshellctl's ListAll follows all pages so --limit controls the per-page batch size"}
     ],
-    "provider list": [
+    "logs": [
+      {"long": "n", "short": "n", "type": "uint32", "default": "200", "note": "upstream declares short -n only (no long); openshellctl exposes --n as a long flag extension"},
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "provider/list": [
       {"long": "limit", "type": "int", "default": "100", "note": "openshellctl page-size hint; upstream uses --page-size/--page-token, openshellctl's ListAll follows all pages so --limit controls the per-page batch size"}
+    ],
+    "sandbox/get": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "sandbox/upload": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "sandbox/stop": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "sandbox/start": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "sandbox/delete": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"},
+      {"long": "wait", "type": "bool", "note": "wait for deletion to complete; openshellctl-only"},
+      {"long": "wait-timeout", "type": "duration", "default": "5m", "note": "timeout for --wait; openshellctl-only"}
+    ],
+    "sandbox/download": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "sandbox/ssh-config": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "sandbox/provider/list": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "sandbox/exec": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "sandbox/connect": [
+      {"long": "file", "short": "f", "type": "string", "note": "manifest file to read sandbox name from (- for stdin); openshellctl-only"}
+    ],
+    "provider/get": [
+      {"long": "output", "short": "o", "type": "string", "note": "output format; openshellctl-only"}
+    ],
+    "provider/update": [
+      {"long": "from-gcloud-adc", "type": "bool", "note": "use Google ADC credentials; openshellctl-only"},
+      {"long": "global-profile", "type": "string", "note": "global profile to apply; openshellctl-only"},
+      {"long": "runtime-credentials", "type": "bool", "note": "use runtime credentials; openshellctl-only"}
+    ],
+    "provider/create": [
+      {"long": "credential-expires-at", "type": "string", "note": "credential expiry timestamp; openshellctl-only"}
+    ],
+    "gateway/add": [
+      {"long": "force", "type": "bool", "note": "overwrite existing gateway entry; openshellctl-only"}
     ]
   }
 }

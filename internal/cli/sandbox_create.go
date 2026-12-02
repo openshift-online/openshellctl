@@ -15,11 +15,12 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 
 	"github.com/openshift-online/openshellctl/pkg/api/v1alpha1"
 	"github.com/openshift-online/openshellctl/pkg/gateway"
 	"github.com/openshift-online/openshellctl/pkg/gatewayconfig"
+	"github.com/openshift-online/openshellctl/pkg/output"
 	"github.com/openshift-online/openshellctl/pkg/policyyaml"
 	"github.com/openshift-online/openshellctl/pkg/sandbox"
 	"github.com/openshift-online/openshellctl/pkg/transfer"
@@ -192,7 +193,7 @@ func newSandboxCreateCommand() *cobra.Command {
 
 				// (10) Output/attach policy.
 				if req.Output != "table" {
-					return renderSandbox(cmd, sb, req.Output)
+					return renderSandboxCreate(cmd, sb, req.Output)
 				}
 
 				if !willAttach {
@@ -642,6 +643,18 @@ func deleteIfAwaiting(gw gateway.Gateway, ws, name string, req *sandbox.CreateRe
 	}
 	if _, err := gw.DeleteSandbox(context.Background(), ws, name); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Warning: failed to clean up sandbox %s after aborted attach: %v\n", name, err)
+	}
+}
+
+func renderSandboxCreate(cmd *cobra.Command, sb *types.Sandbox, format string) error {
+	out := cmd.OutOrStdout()
+	switch format {
+	case "json":
+		return output.RenderSandboxCreateJSON(out, sb)
+	case "yaml":
+		return output.RenderSandboxCreateYAML(out, sb)
+	default:
+		return output.RenderSandboxGetTable(out, sb, nil)
 	}
 }
 

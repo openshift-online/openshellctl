@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 )
 
 // validate_sandbox_policy limits (lib.rs, Appendix B.2B).

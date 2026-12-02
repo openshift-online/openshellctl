@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
 	"github.com/openshift-online/openshellctl/pkg/gatewayconfig"
@@ -21,26 +22,36 @@ func runCmd(t *testing.T, args ...string) (string, error) {
 	return runCmdCtx(t, nil, args...)
 }
 
-// runCmdCtx is runCmd, but executes with ctx (via root.SetContext) when ctx is
-// non-nil. runCmd and runCmdWithGateway (runcmd_gateway_test.go) are both thin
-// wrappers around this.
-func runCmdCtx(t *testing.T, ctx context.Context, args ...string) (string, error) {
+// prepareCmd builds a root command with shared test setup (viper reset,
+// vault-once reset, context injection) and returns it ready to Execute.
+// Callers decide how to capture output.
+func prepareCmd(t *testing.T, ctx context.Context, args ...string) *cobra.Command {
 	t.Helper()
 	viper.Reset()
 	t.Cleanup(viper.Reset)
-	// applyVaultAuthSource (vaultauth.go) memoizes across the process lifetime
-	// by design (see its doc comment) — reset that memoization here too, same
-	// as viper, so one test's Vault state can never leak into the next.
+	// applyVaultAuthSource (vaultauth.go) memoizes across the process
+	// lifetime by design (see its doc comment); reset that memoization
+	// here too, same as viper, so one test's Vault state can never leak
+	// into the next.
 	resetVaultOnce()
 	t.Cleanup(resetVaultOnce)
 	root := NewRootCommand()
 	if ctx != nil {
 		root.SetContext(ctx)
 	}
+	root.SetArgs(args)
+	return root
+}
+
+// runCmdCtx is runCmd, but executes with ctx (via root.SetContext) when ctx is
+// non-nil. runCmd and runCmdWithGateway (runcmd_gateway_test.go) are both thin
+// wrappers around this.
+func runCmdCtx(t *testing.T, ctx context.Context, args ...string) (string, error) {
+	t.Helper()
+	root := prepareCmd(t, ctx, args...)
 	var out bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&out)
-	root.SetArgs(args)
 	err := root.Execute()
 	return out.String(), err
 }

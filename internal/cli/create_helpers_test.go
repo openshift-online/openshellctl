@@ -9,12 +9,13 @@ import (
 	"strings"
 	"testing"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 	"github.com/spf13/cobra"
 	"go.uber.org/mock/gomock"
 
 	"github.com/openshift-online/openshellctl/pkg/api/v1alpha1"
 	"github.com/openshift-online/openshellctl/pkg/gateway/mock"
+	"github.com/openshift-online/openshellctl/pkg/output"
 	"github.com/openshift-online/openshellctl/pkg/sandbox"
 )
 
@@ -92,7 +93,7 @@ func TestRenderSandbox_Formats(t *testing.T) {
 		cmd := &cobra.Command{}
 		var out bytes.Buffer
 		cmd.SetOut(&out)
-		if err := renderSandbox(cmd, s, format); err != nil {
+		if err := renderSandbox(cmd, s, nil, format); err != nil {
 			t.Fatalf("renderSandbox(%s): %v", format, err)
 		}
 		if !strings.Contains(out.String(), "sb") {
@@ -106,20 +107,17 @@ func TestRenderSandboxSlice(t *testing.T) {
 		{Name: "a", Status: types.SandboxStatus{Phase: types.SandboxReady}},
 		{Name: "b", Status: types.SandboxStatus{Phase: types.SandboxReady}},
 	}
-	cmd := &cobra.Command{}
+
 	var j bytes.Buffer
-	cmd.SetOut(&j)
-	if err := renderSandboxSliceJSON(cmd, sandboxes); err != nil {
+	if err := output.RenderSandboxListJSON(&j, sandboxes); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(j.String(), `"a"`) || !strings.Contains(j.String(), `"b"`) {
 		t.Errorf("json slice = %q", j.String())
 	}
 
-	cmd2 := &cobra.Command{}
 	var y bytes.Buffer
-	cmd2.SetOut(&y)
-	if err := renderSandboxSliceYAML(cmd2, sandboxes); err != nil {
+	if err := output.RenderSandboxListYAML(&y, sandboxes); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(y.String(), "name: a") {

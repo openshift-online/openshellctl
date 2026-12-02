@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 	"go.uber.org/mock/gomock"
 
 	"github.com/openshift-online/openshellctl/pkg/gateway/mock"

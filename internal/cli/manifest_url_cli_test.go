@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 	"github.com/spf13/cobra"
 	"go.uber.org/mock/gomock"
 
@@ -234,6 +234,8 @@ spec:
 	gw := mock.NewMockGateway(ctrl)
 	gw.EXPECT().GetSandbox(gomock.Any(), "default", "sb-get").
 		Return(&types.Sandbox{Name: "sb-get"}, nil)
+	gw.EXPECT().GetSandboxConfig(gomock.Any(), "default", "sb-get").
+		Return(&types.SandboxConfig{}, nil)
 
 	out, err := runCmdWithGateway(t, cliDeps{Gateway: gw}, "sandbox", "get", "-f", srv.URL, "-o", "json")
 	if err != nil {

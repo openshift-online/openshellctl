@@ -3,12 +3,13 @@ package cli
 import (
 	"fmt"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 	"github.com/spf13/cobra"
 
 	"github.com/openshift-online/openshellctl/pkg/gateway"
 	"github.com/openshift-online/openshellctl/pkg/gatewayconfig"
 	"github.com/openshift-online/openshellctl/pkg/output"
+	"github.com/openshift-online/openshellctl/pkg/policyyaml"
 )
 
 func newSandboxGetCommand() *cobra.Command {
@@ -37,7 +38,11 @@ func newSandboxGetCommand() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				return renderSandbox(cmd, sb, format)
+				cfg, cfgErr := gw.GetSandboxConfig(cmd.Context(), ws, sbName)
+				if cfgErr != nil && !output.ShouldContinueOnConfigError(sb) {
+					return cfgErr
+				}
+				return renderSandbox(cmd, sb, cfg, format)
 			})
 		},
 	}
@@ -80,9 +85,9 @@ func newSandboxListCommand() *cobra.Command {
 				case names:
 					return output.RenderSandboxNames(out, sandboxes, allWorkspaces)
 				case format == "json":
-					return renderSandboxSliceJSON(cmd, sandboxes)
+					return output.RenderSandboxListJSON(out, sandboxes)
 				case format == "yaml":
-					return renderSandboxSliceYAML(cmd, sandboxes)
+					return output.RenderSandboxListYAML(out, sandboxes)
 				default:
 					return output.RenderSandboxList(out, sandboxes, output.ListOptions{AllWorkspaces: allWorkspaces})
 				}
@@ -100,34 +105,21 @@ func newSandboxListCommand() *cobra.Command {
 }
 
 // renderSandbox renders one sandbox in the requested format.
-func renderSandbox(cmd *cobra.Command, sb *types.Sandbox, format string) error {
+func renderSandbox(cmd *cobra.Command, sb *types.Sandbox, cfg *types.SandboxConfig, format string) error {
 	out := cmd.OutOrStdout()
 	switch format {
 	case "json":
-		return output.RenderSandboxJSON(out, sb)
+		return output.RenderSandboxDetailJSON(out, sb, cfg, policyJSONValue(cfg))
 	case "yaml":
-		return output.RenderSandboxYAML(out, sb)
+		return output.RenderSandboxDetailYAML(out, sb, cfg, policyJSONValue(cfg))
 	default:
-		return output.RenderSandboxGetTable(out, sb)
+		return output.RenderSandboxGetTable(out, sb, cfg)
 	}
 }
 
-func renderSandboxSliceJSON(cmd *cobra.Command, sandboxes []*types.Sandbox) error {
-	out := cmd.OutOrStdout()
-	for _, s := range sandboxes {
-		if err := output.RenderSandboxJSON(out, s); err != nil {
-			return err
-		}
+func policyJSONValue(cfg *types.SandboxConfig) any {
+	if cfg == nil || cfg.Policy == nil {
+		return nil
 	}
-	return nil
-}
-
-func renderSandboxSliceYAML(cmd *cobra.Command, sandboxes []*types.Sandbox) error {
-	out := cmd.OutOrStdout()
-	for _, s := range sandboxes {
-		if err := output.RenderSandboxYAML(out, s); err != nil {
-			return err
-		}
-	}
-	return nil
+	return policyyaml.ToJSONValue(cfg.Policy)
 }

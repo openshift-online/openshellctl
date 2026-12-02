@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	oidc "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/oidc"
+	oidc "github.com/ai-openshell/sdk-go/openshell/v1/oidc"
 )
 
 // sdkExchanger is the production Exchanger. It delegates OIDC discovery,

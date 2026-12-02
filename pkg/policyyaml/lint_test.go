@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 )
 
 func lintErrs(t *testing.T, p *types.SandboxPolicy) []string {

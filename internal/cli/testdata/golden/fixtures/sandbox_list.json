@@ -1,0 +1,26 @@
+{
+  "sandboxes": [
+    {
+      "id": "sb-abc123",
+      "name": "dev-workspace",
+      "workspace": "default",
+      "created_at": "2026-11-15T10:30:00Z",
+      "labels": {"env": "development"},
+      "annotations": {},
+      "resource_version": 0,
+      "status": {"phase": "Ready", "current_policy_version": 0},
+      "spec": {"template": {"image": "ubuntu:22.04"}}
+    },
+    {
+      "id": "sb-def456",
+      "name": "build-runner",
+      "workspace": "default",
+      "created_at": "2026-11-15T11:30:00Z",
+      "labels": {"env": "ci"},
+      "annotations": {},
+      "resource_version": 0,
+      "status": {"phase": "Stopped", "current_policy_version": 0},
+      "spec": {"template": {"image": "golang:1.26"}, "command": ["make", "test"]}
+    }
+  ]
+}

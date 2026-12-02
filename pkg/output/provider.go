@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 )
 
 // RenderProviderList writes the `sandbox provider list` table
@@ -40,8 +40,9 @@ func RenderProviderList(w io.Writer, sandbox string, providers []*types.Provider
 	return err
 }
 
-// providerCredentialCount is len(sorted(dedupe(keys(credentials) ∪ keys(handles)))).
-func providerCredentialCount(p *types.Provider) int {
+// providerCredentialKeys returns the sorted, de-duplicated union of the keys
+// of Spec.Credentials and Spec.CredentialHandles.
+func providerCredentialKeys(p *types.Provider) []string {
 	set := map[string]struct{}{}
 	for k := range p.Spec.Credentials {
 		set[k] = struct{}{}
@@ -54,5 +55,9 @@ func providerCredentialCount(p *types.Provider) int {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	return len(keys)
+	return keys
+}
+
+func providerCredentialCount(p *types.Provider) int {
+	return len(providerCredentialKeys(p))
 }

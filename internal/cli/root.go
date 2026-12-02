@@ -296,7 +296,7 @@ func insecureWarning(insecure bool) string {
 // OPENSHELL_GATEWAY_INSECURE is set. This is a deliberately broad,
 // process-global side effect — there is no narrower lever available: the
 // OpenShell SDK's own OIDC discovery and token-endpoint HTTP calls
-// (github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/oidc, used by the
+// (github.com/ai-openshell/sdk-go/openshell/v1/oidc, used by the
 // client-credentials exchange and the browser login flow) go through an
 // unexported package-level *http.Client with no Transport override of its
 // own — meaning it falls back to http.DefaultTransport — and the SDK exposes

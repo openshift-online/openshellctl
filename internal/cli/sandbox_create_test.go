@@ -2,13 +2,15 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"sort"
 	"strings"
 	"testing"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
-	pb "github.com/NVIDIA/OpenShell/sdk/go/proto/openshellv1"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
+	pb "github.com/ai-openshell/sdk-go/proto/openshellv1"
 	"go.uber.org/mock/gomock"
 
 	"github.com/openshift-online/openshellctl/pkg/gateway"
@@ -165,4 +167,73 @@ type stubTransferClient struct {
 
 func (s *stubTransferClient) ConnectMainProcess(_ context.Context, _, _ string, _ bool, _ transfer.Terminal) (int, error) {
 	return 0, s.connectErr
+}
+
+func TestSandboxCreate_JSONOutputHas18Keys(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	gw := mock.NewMockGateway(ctrl)
+	gw.EXPECT().CreateSandbox(gomock.Any(), "default", "sb-json", gomock.Any(), gomock.Any()).
+		Return(&types.Sandbox{
+			ID: "id-json", Name: "sb-json", Workspace: "default",
+			Status: types.SandboxStatus{Phase: types.SandboxReady},
+		}, nil)
+
+	out, err := runCmdWithGateway(t, cliDeps{Gateway: gw}, "sandbox", "create",
+		"--name", "sb-json", "--from", "python", "--detach", "-o", "json")
+	if err != nil {
+		t.Fatalf("sandbox create -o json: %v\noutput:\n%s", err, out)
+	}
+	var m map[string]any
+	if err := json.Unmarshal([]byte(out), &m); err != nil {
+		t.Fatalf("not valid JSON: %v\n%s", err, out)
+	}
+	if len(m) != 18 {
+		t.Errorf("sandbox create JSON has %d keys, want 18: %v", len(m), sortedKeys(m))
+	}
+	for _, k := range []string{
+		"restart_policy", "main_process_instance_id", "restart_count",
+		"next_restart_at_ms", "main_process_started_at_ms",
+		"policy_source", "revision", "policy",
+	} {
+		if _, ok := m[k]; ok {
+			t.Errorf("detail-only key %q must not be in create output", k)
+		}
+	}
+	if _, ok := m["service_urls"]; !ok {
+		t.Error("missing key service_urls")
+	}
+}
+
+func TestSandboxGet_JSONOutputHas25Keys(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	gw := mock.NewMockGateway(ctrl)
+	gw.EXPECT().GetSandbox(gomock.Any(), "default", "sb-detail").
+		Return(&types.Sandbox{
+			ID: "id-detail", Name: "sb-detail", Workspace: "default",
+			Status: types.SandboxStatus{Phase: types.SandboxReady},
+		}, nil)
+	gw.EXPECT().GetSandboxConfig(gomock.Any(), "default", "sb-detail").
+		Return((*types.SandboxConfig)(nil), nil)
+
+	out, err := runCmdWithGateway(t, cliDeps{Gateway: gw}, "sandbox", "get",
+		"sb-detail", "-o", "json")
+	if err != nil {
+		t.Fatalf("sandbox get -o json: %v\noutput:\n%s", err, out)
+	}
+	var m map[string]any
+	if err := json.Unmarshal([]byte(out), &m); err != nil {
+		t.Fatalf("not valid JSON: %v\n%s", err, out)
+	}
+	if len(m) != 25 {
+		t.Errorf("sandbox get JSON has %d keys, want 25: %v", len(m), sortedKeys(m))
+	}
+}
+
+func sortedKeys(m map[string]any) []string {
+	ks := make([]string, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	return ks
 }

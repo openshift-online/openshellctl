@@ -8,7 +8,7 @@ HOME ?= $(shell echo ~)
 # Build metadata injected via -ldflags.
 VERSION       ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT        ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
-OPENSHELL_PIN := $(shell awk '{print $$1}' hack/openshell-pin)
+OPENSHELL_PIN := $(shell awk 'NR==1{print $$1}' hack/openshell-pin)
 
 MODULE  := github.com/openshift-online/openshellctl
 LDFLAGS := -s -w \
@@ -175,6 +175,16 @@ verify-generate: generate ## Verify generated code is up to date
 .PHONY: verify-checksum-template
 verify-checksum-template: ## Verify .goreleaser.yaml checksum template matches selfupdate.ChecksumAssetName
 	./hack/verify-checksum-template.sh
+
+.PHONY: verify-parity
+verify-parity: ## Verify extracted upstream CLI JSON is up to date (requires UPSTREAM_MAIN_RS=path)
+	@test -n "$(UPSTREAM_MAIN_RS)" || { \
+		echo ""; \
+		echo "UPSTREAM_MAIN_RS is required — path to upstream crates/openshell-cli/src/main.rs."; \
+		echo "  make verify-parity UPSTREAM_MAIN_RS=/path/to/main.rs"; \
+		echo ""; \
+		exit 2; }
+	./hack/verify-parity.sh "$(UPSTREAM_MAIN_RS)"
 
 .PHONY: test-vuln
 test-vuln: ## Check for known vulnerabilities in dependencies

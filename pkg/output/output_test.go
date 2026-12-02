@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 )
 
 func sb(name, ws, phase string) *types.Sandbox {
@@ -43,7 +43,14 @@ func TestRenderSandboxJSON_SortedKeys(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &m); err != nil {
 		t.Fatalf("not JSON: %v\n%s", err, out)
 	}
-	wantKeys := []string{"annotations", "created_at", "current_policy_version", "id", "labels", "name", "phase", "resource_version", "workspace"}
+	wantKeys := []string{
+		"annotations", "conditions", "configuration_admission",
+		"created_at", "created_from_workload_template", "current_policy_version",
+		"endpoint_statuses", "exit_code", "host_key_fingerprint",
+		"id", "labels", "last_token_grant_failure",
+		"name", "phase", "provisioning",
+		"resource_version", "workspace",
+	}
 	for _, k := range wantKeys {
 		if _, ok := m[k]; !ok {
 			t.Errorf("missing key %q", k)
@@ -135,7 +142,7 @@ func TestRenderSandboxGetTable(t *testing.T) {
 	s.ResourceVersion = 42
 	s.Labels = map[string]string{"b": "2", "a": "1"}
 	var b bytes.Buffer
-	if err := RenderSandboxGetTable(&b, s); err != nil {
+	if err := RenderSandboxGetTable(&b, s, nil); err != nil {
 		t.Fatal(err)
 	}
 	out := b.String()

@@ -1,0 +1,7 @@
+providers:
+  - id: ""
+    name: my-openai
+    workspace: default
+    type: openai
+    credential_keys: []
+next_page_token: ""

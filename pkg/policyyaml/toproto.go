@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sort"
 
-	types "github.com/NVIDIA/OpenShell/sdk/go/openshell/v1/types"
+	types "github.com/ai-openshell/sdk-go/openshell/v1/types"
 )
 
 // ToSDK converts a parsed PolicyFile to the SDK's types.SandboxPolicy, applying

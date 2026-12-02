@@ -471,6 +471,8 @@ openshellctl sandbox create --from python -o json
 | `--replace-timeout` | Timeout waiting for the existing sandbox to be deleted (default `5m`) |
 | `-o`, `--output` | Output format: `table` (default), `json`, `yaml` |
 
+`-o json` and `-o yaml` print the 17 sandbox keys plus `service_urls` (18 keys total).
+
 #### Manifest format
 
 A manifest file (`-f`) lets you put everything — sandbox spec, command, and session behavior — into one YAML file:
@@ -609,6 +611,12 @@ openshellctl sandbox get                       # uses last-used sandbox
 | `-f`, `--file` | Manifest file to read sandbox name from (`-` for stdin, or an `http(s)://` URL) |
 | `-o`, `--output` | Output format: `table` (default), `json`, `yaml` |
 
+The table prints the sandbox's Id, Name, Phase, Resource version, Restart policy, Main process instance, Last exit code, Restart count, Next restart, and Policy source. When applicable, the table also prints Configuration (when a configuration condition has status false), Exit Code (when the sandbox has exited), Workload template (when the sandbox was created from one), and Revision (when a policy version is available).
+
+`-o json` and `-o yaml` print a 25-key mapping: the 17 keys from the sandbox list representation plus 8 detail keys (`restart_policy`, `main_process_instance_id`, `restart_count`, `next_restart_at_ms`, `main_process_started_at_ms`, `policy_source`, `revision`, `policy`).
+
+The command makes a second gateway call (`GetSandboxConfig`) for the sandbox configuration. If that call fails, the command fails — unless the sandbox already reports a `ConfigurationAdmission` error, in which case it prints the table with default policy fields (policy source `sandbox`, no revision).
+
 ### `sandbox list`
 
 List sandboxes in the current workspace.
@@ -631,6 +639,34 @@ openshellctl sandbox list --limit 10
 | `--ids` | Print IDs only (one per line) |
 | `--selector` | Label selector filter |
 | `--limit` | Page size for listing (default: 100) |
+
+**Breaking change:** `-o json` and `-o yaml` now print a single document — a mapping with `sandboxes` (a list of sandbox objects, each with 17 keys) and `next_page_token` (an empty string). Previously, each sandbox was printed as a separate document. Scripts that consumed the old per-sandbox stream must be updated; use `.sandboxes[]` to iterate:
+
+```bash
+openshellctl sandbox list -o json | jq '.sandboxes[]'
+```
+
+Example of the new JSON shape (abbreviated, one sandbox):
+
+```json
+{
+  "next_page_token": "",
+  "sandboxes": [
+    {
+      "annotations": {},
+      "conditions": [],
+      "configuration_admission": null,
+      "created_at": "2026-11-15 10:30:00",
+      "id": "sb-abc123",
+      "labels": {},
+      "name": "dev-workspace",
+      "phase": "Ready",
+      "resource_version": 42,
+      "workspace": "default"
+    }
+  ]
+}
+```
 
 ### `sandbox delete`
 
@@ -668,6 +704,8 @@ openshellctl sandbox start                   # uses last-used sandbox
 | Flag | Description |
 |------|-------------|
 | `-f`, `--file` | Manifest file to read sandbox name from (`-` for stdin, or an `http(s)://` URL) |
+
+`whoami`, `sandbox stop`, `sandbox start`, and `sandbox delete` print their results to standard output. Earlier builds printed them to standard error.
 
 ### `sandbox exec`
 
@@ -840,6 +878,14 @@ openshellctl provider delete my-github
 `--from-existing`, `--from-gcloud-adc`, and `--runtime-credentials` are not yet implemented in openshellctl and return a usage error naming the equivalent `openshell` invocation.
 
 `provider list-profiles`, `provider profile`, and `provider refresh` are not yet implemented in openshellctl either — each prints a message pointing you at the upstream `openshell` binary rather than silently no-opping.
+
+**Breaking change:** `provider list -o json` and `-o yaml` now print a single document — a mapping with `providers` (a list) and `next_page_token` (an empty string). Each provider includes `id`, `name`, `workspace`, `type`, `credential_keys`, and when set `config_keys`, `labels`, `resource_version`, `created_at`, `credential_expires_at_ms`. Config values are no longer printed anywhere — only key names appear. Previously the output was a bare list that included config values. Scripts must be updated; use `.providers[]` to iterate:
+
+```bash
+openshellctl provider list -o json | jq '.providers[]'
+```
+
+`provider get` prints the upstream table layout: a `Provider:` heading, then `Id`, `Name`, `Type`, optional `Labels`, `Resource version`, `Credential keys`, and `Config keys` (with `<none>` for empty lists). `provider get -o json` and `-o yaml` print the same mapping as a single `provider list` item.
 
 ### `logs`
 
@@ -1016,7 +1062,8 @@ See [`docs/troubleshooting.md`](docs/troubleshooting.md) for the common onboardi
 
 ## Differences from the upstream Rust CLI
 
-openshellctl is a compatible reimplementation with these intentional differences:
+openshellctl is a compatible reimplementation with these intentional differences.
+The `term` command is excluded (decision D2). See [`docs/deliberate-differences.md`](docs/deliberate-differences.md) for the full parity decisions record (D1-D8).
 
 - **Sandboxes as code**: `-f` manifests (`kind: Sandbox`), `${KEY}` template parameters with `-p`/`--param-file`, and `http(s)://` manifest URLs are openshellctl-only — the upstream CLI takes everything as flags. See [Manifest format](#manifest-format).
 - **Vault-sourced auth config**: `--vault-kv-mount`/`--vault-kv-path`/`--vault-field-prefix` fill gateway and OIDC settings from a Vault KV v2 secret. See ["4. Vault-sourced config"](#4-vault-sourced-config).
@@ -1028,8 +1075,12 @@ openshellctl is a compatible reimplementation with these intentional differences
 - **Gitignore filtering**: uses compiled `.gitignore` rules instead of shelling out to `git ls-files`. Tracked-but-ignored files are excluded (matching untracked behaviour) rather than re-included.
 - **`gateway add` registers OIDC gateways only**: no mTLS or non-OIDC ("edge") gateway registration. When a client secret is absent and `OPENSHELL_NO_BROWSER` is set, `gateway add` registers the gateway and prints a hint instead of opening a browser (upstream always opens one). See [`docs/gateway.md`](docs/gateway.md).
 - **Endpoint matching tolerates formatting differences**: upstream only trims a trailing slash. openshellctl also ignores scheme/host case and an explicit default port (`:443`/`:80`), so `https://host:443` (as `gateway add` writes it) still matches `https://host/` (as an exported env var commonly reads). A different port, or a different path/query/fragment, is still a different gateway. See [`docs/gateway.md`](docs/gateway.md).
-- **`openshellctl update` (self-update)**: downloads, verifies (SHA-256), and atomically replaces the running binary. The upstream Rust CLI has no equivalent (checked at v0.1.5). See [Updating](#updating).
+- **`openshellctl update` (self-update)**: downloads, verifies (SHA-256), and atomically replaces the running binary. The upstream Rust CLI has no equivalent (checked at v0.1.10). See [Updating](#updating).
 - **`--gateway-insecure` prints a stderr warning on every use**: upstream's Rust CLI applies the flag silently. openshellctl emits a fixed warning covering gateway connections and OIDC token exchange; bearer tokens and client secrets may be sent to an impersonated server, not just the gateway gRPC dial. OIDC configuration probes (`/auth/oidc-config`) use a clean transport and always verify TLS independently. The self-update and notice check client also capture a clean transport at init time and always verify TLS. `OPENSHELL_*` environment variables are trusted input; a poisoned `.envrc`/CI env can enable this.
+- **Structured list output has an empty `next_page_token`**: openshellctl fetches all pages internally, so the token in the envelope is always an empty string. Single-page pagination is planned (decision D6).
+- **`sandbox get` table omits some upstream blocks**: The table prints a hyphen for `Main process instance` and the JSON/YAML `main_process_instance_id` is an empty string because the Go SDK does not expose that field. The `provisioning` key is always `null` for the same reason. The table does not yet print upstream's `Conditions`, `Tool server connections`, `Last token grant failure`, or policy blocks.
+- **JSON and YAML keys are in sorted order**: Go's `encoding/json` emits map keys alphabetically. Upstream key order depends on how it was built (whether serde_json `preserve_order` is active). Compare structure, not bytes.
+- See [`docs/deliberate-differences.md`](docs/deliberate-differences.md) for the term exclusion and decisions D1–D8.
 
 ## License
 
