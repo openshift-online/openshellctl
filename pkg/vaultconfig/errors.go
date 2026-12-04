@@ -56,3 +56,13 @@ type ErrFieldNotString struct {
 func (e *ErrFieldNotString) Error() string {
 	return fmt.Sprintf("vault secret field %q is not a string", e.Field)
 }
+
+// ErrFieldNotMap is returned by ExtractFields when a recognized group key
+// (e.g. "oidc") is present but its value is not a map.
+type ErrFieldNotMap struct {
+	Field string
+}
+
+func (e *ErrFieldNotMap) Error() string {
+	return fmt.Sprintf("vault secret field %q is not a map", e.Field)
+}

@@ -75,7 +75,15 @@ func TestApplyVaultAuthSource_UsesPersistedConfigForNamedGateway(t *testing.T) {
 	writeTestVaultAuth(t, xdg, "rosa", `{"mount":"osd-sre","path":"rosa-agent","field_prefix":"hypershell"}`)
 	viper.Set("gateway", "rosa")
 
-	reader := &capturingVaultReader{data: map[string]any{"hypershell-oidc-client-id": "abc"}}
+	reader := &capturingVaultReader{data: map[string]any{
+		"hypershell": map[string]any{
+			"production": map[string]any{
+				"oidc": map[string]any{
+					"client-id": "abc",
+				},
+			},
+		},
+	}}
 	if err := applyVaultAuthSource(withFakeVaultReader(reader)); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

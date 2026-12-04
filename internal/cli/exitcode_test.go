@@ -94,6 +94,7 @@ func TestExitCodeFor(t *testing.T) {
 		{"vault forbidden → forbidden", &vaultconfig.ErrForbidden{Mount: "osd-sre", Path: "rosa-agent"}, ExitForbidden},
 		{"vault secret not found → notfound", &vaultconfig.ErrSecretNotFound{Mount: "osd-sre", Path: "rosa-agent"}, ExitNotFound},
 		{"vault field not string → usage", &vaultconfig.ErrFieldNotString{Field: "oidc-client-id"}, ExitUsage},
+		{"vault field not map → usage", &vaultconfig.ErrFieldNotMap{Field: "hypershell.production.oidc"}, ExitUsage},
 
 		// SSH channel closed without exit-status (transport loss during attach) → 1.
 		// AttachClosedError wraps its tunnel error, so checked before all

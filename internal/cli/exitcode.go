@@ -143,13 +143,14 @@ func exitCodeFor(err error) int {
 	var metadataParse *gatewayconfig.MetadataParseError
 	var unsupportedAuthMode *auth.ErrUnsupportedAuthMode
 	var vaultFieldNotString *vaultconfig.ErrFieldNotString
+	var vaultFieldNotMap *vaultconfig.ErrFieldNotMap
 	if errors.Is(err, gatewayconfig.ErrInvalidGatewayName) ||
 		errors.Is(err, gatewayconfig.ErrEdgeGatewayUnsupported) ||
 		errors.Is(err, gatewayconfig.ErrMTLSUnsupported) ||
 		errors.Is(err, gatewayconfig.ErrInvalidEndpoint) ||
 		errors.Is(err, auth.ErrNotJWT) ||
 		errors.As(err, &metadataParse) || errors.As(err, &unsupportedAuthMode) ||
-		errors.As(err, &vaultFieldNotString) {
+		errors.As(err, &vaultFieldNotString) || errors.As(err, &vaultFieldNotMap) {
 		return ExitUsage
 	}
 
@@ -234,12 +235,13 @@ func hintFor(err error) string {
 			"Alternatively, point --vault-kv-mount/--vault-kv-path at a Vault secret holding these values."
 	}
 
-	// vaultconfig.ErrNoToken and ErrFieldNotString already explain the full
-	// problem in their own Error() message (which path to fix, which field is
-	// bad) — a separate hint would just repeat it.
+	// vaultconfig.ErrNoToken, ErrFieldNotString, and ErrFieldNotMap already
+	// explain the full problem in their own Error() message (which path to
+	// fix, which field is bad) — a separate hint would just repeat it.
 	var vaultNoToken *vaultconfig.ErrNoToken
 	var vaultFieldNotString *vaultconfig.ErrFieldNotString
-	if errors.As(err, &vaultNoToken) || errors.As(err, &vaultFieldNotString) {
+	var vaultFieldNotMap *vaultconfig.ErrFieldNotMap
+	if errors.As(err, &vaultNoToken) || errors.As(err, &vaultFieldNotString) || errors.As(err, &vaultFieldNotMap) {
 		return ""
 	}
 
