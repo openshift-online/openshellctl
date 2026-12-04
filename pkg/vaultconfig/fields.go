@@ -78,12 +78,174 @@ type Overrides struct {
 	OIDCAudience bool
 }
 
+// nestedFieldLayout maps each recognized suffix to its location inside a
+// nested environment map. Fields with group "" are direct children of the
+// environment map; fields with a non-empty group live under a sub-map keyed
+// by that group, with the suffix portion as the leaf key.
+var nestedFieldLayout = []struct {
+	suffix string
+	group  string
+	leaf   string
+}{
+	{"gateway", "", "gateway"},
+	{"gateway-endpoint", "", "gateway-endpoint"},
+	{"oidc-issuer", "oidc", "issuer"},
+	{"oidc-client-id", "oidc", "client-id"},
+	{"oidc-client-secret", "oidc", "client-secret"},
+	{"oidc-audience", "oidc", "audience"},
+	{"oidc-scopes", "oidc", "scopes"},
+}
+
+// resolveNestedEnv navigates from the raw Vault secret data into the
+// environment-specific sub-map described by prefix. A bare prefix (e.g.
+// "hypershell") defaults to the "production" environment; a suffixed prefix
+// (e.g. "hypershell-staging") splits on the last dash to determine the
+// environment (environment names never contain dashes).
+//
+// Returns the environment sub-map, the resolved top-level key and
+// environment key (for error messages), and true when found. Returns nil,
+// empty strings, and false when any step fails.
+func resolveNestedEnv(data map[string]any, prefix string) (env map[string]any, topKey, envKey string, ok bool) {
+	prefix = NormalizePrefix(prefix)
+	if prefix == "" {
+		return nil, "", "", false
+	}
+
+	// Try the full prefix as the top-level key (bare prefix → production).
+	if topMap, mapOK := asMap(data[prefix]); mapOK {
+		envMap, envOK := asMap(topMap["production"])
+		if envOK {
+			return envMap, prefix, "production", true
+		}
+		return nil, "", "", false
+	}
+
+	// Split on the last dash: environment names (production, staging,
+	// integration) never contain dashes, so the last dash always separates
+	// the top-level key from the environment key. This correctly handles
+	// multi-dash top-level keys like "my-app" (prefix "my-app-staging"
+	// splits into topKey="my-app", envKey="staging").
+	lastDash := strings.LastIndex(prefix, "-")
+	if lastDash < 0 {
+		return nil, "", "", false
+	}
+	top := prefix[:lastDash]
+	candidate := prefix[lastDash+1:]
+	if top == "" || candidate == "" {
+		return nil, "", "", false
+	}
+	topMap, topOK := asMap(data[top])
+	if !topOK {
+		return nil, "", "", false
+	}
+	envMap, envOK := asMap(topMap[candidate])
+	if !envOK {
+		return nil, "", "", false
+	}
+	return envMap, top, candidate, true
+}
+
+func asMap(v any) (map[string]any, bool) {
+	m, ok := v.(map[string]any)
+	return m, ok
+}
+
+// extractFieldsFromEnv reads the known field suffixes from a nested
+// environment map (the sub-map under e.g. data["hypershell"]["production"]).
+// topKey and envKey are used only for error messages.
+func extractFieldsFromEnv(env map[string]any, topKey, envKey string) (map[string]string, error) {
+	out := make(map[string]string, len(nestedFieldLayout))
+
+	var oidcMap map[string]any
+	if raw, ok := env["oidc"]; ok {
+		oidcMap, _ = asMap(raw)
+		if oidcMap == nil {
+			return nil, &ErrFieldNotMap{Field: topKey + "." + envKey + ".oidc"}
+		}
+	}
+
+	for _, f := range nestedFieldLayout {
+		var raw any
+		var present bool
+
+		if f.group == "" {
+			raw, present = env[f.leaf]
+		} else {
+			if oidcMap == nil {
+				continue
+			}
+			raw, present = oidcMap[f.leaf]
+		}
+		if !present {
+			continue
+		}
+
+		s, ok := raw.(string)
+		if !ok {
+			field := topKey + "." + envKey + "."
+			if f.group != "" {
+				field += f.group + "." + f.leaf
+			} else {
+				field += f.leaf
+			}
+			return nil, &ErrFieldNotString{Field: field}
+		}
+		out[f.suffix] = s
+	}
+	return out, nil
+}
+
+// extractFieldsFlat is the legacy flat-key extraction used only when no
+// prefix is set (bare top-level fields like "gateway", "oidc-client-id").
+func extractFieldsFlat(data map[string]any) (map[string]string, error) {
+	out := make(map[string]string, len(fieldSuffixes))
+	for _, suffix := range fieldSuffixes {
+		raw, ok := data[suffix]
+		if !ok {
+			continue
+		}
+		s, ok := raw.(string)
+		if !ok {
+			return nil, &ErrFieldNotString{Field: suffix}
+		}
+		out[suffix] = s
+	}
+	return out, nil
+}
+
 // ExtractFields reads the known field suffixes out of a raw Vault secret's
-// data (as returned by the KV v2 API), applying prefix. A suffix absent from
-// data is skipped, not an error — most Vault secrets only carry a subset of
-// the fields. A key in data that doesn't match any known (prefixed) suffix is
-// ignored. A recognized field whose value is not a string is an error.
-func ExtractFields(data map[string]any, prefix string) (map[string]string, error) {
+// data (as returned by the KV v2 API), applying prefix. When prefix is set,
+// it first tries the nested structure: data[topKey][environment].{gateway,
+// gateway-endpoint, oidc.{issuer, client-id, ...}}. A bare prefix (e.g.
+// "hypershell") defaults to the "production" environment; a suffixed prefix
+// (e.g. "hypershell-staging") selects that environment.
+//
+// If the nested structure is not found and prefix is set, it falls back to
+// flat prefixed keys (e.g. "hypershell-oidc-client-id") and sets
+// usedFlatFallback to true so the caller can emit a deprecation warning.
+//
+// When prefix is empty, fields are read as flat top-level keys (no fallback
+// flag, since this is the expected unprefixed path).
+func ExtractFields(data map[string]any, prefix string) (fields map[string]string, usedFlatFallback bool, err error) {
+	if NormalizePrefix(prefix) == "" {
+		f, e := extractFieldsFlat(data)
+		return f, false, e
+	}
+
+	env, topKey, envKey, ok := resolveNestedEnv(data, prefix)
+	if ok {
+		f, e := extractFieldsFromEnv(env, topKey, envKey)
+		return f, false, e
+	}
+
+	// Nested path not found — fall back to flat prefixed keys.
+	f, e := extractFieldsPrefixedFlat(data, prefix)
+	return f, e == nil && len(f) > 0, e
+}
+
+// extractFieldsPrefixedFlat reads fields using the legacy flat-key layout
+// with a prefix (e.g. "hypershell-oidc-client-id").
+func extractFieldsPrefixedFlat(data map[string]any, prefix string) (map[string]string, error) {
 	out := make(map[string]string, len(fieldSuffixes))
 	for _, suffix := range fieldSuffixes {
 		key := SecretFieldName(prefix, suffix)

@@ -195,9 +195,17 @@ func resolveVaultAuthSource(ctx context.Context, allowPersistedFallback bool) er
 		return err
 	}
 
-	fields, err := vaultconfig.ExtractFields(data, prefix)
+	fields, usedFlatFallback, err := vaultconfig.ExtractFields(data, prefix)
 	if err != nil {
 		return err
+	}
+	if usedFlatFallback {
+		fmt.Fprintf(os.Stderr, "Warning: vault secret at %s/%s has no nested structure for prefix %q; fell back to flat keys (<prefix>-<field>). "+
+			"Flat-key layout is deprecated and will be removed in a future release — migrate the secret to the nested format.\n",
+			mount, path, prefix)
+	} else if len(fields) == 0 && vaultconfig.NormalizePrefix(prefix) != "" {
+		fmt.Fprintf(os.Stderr, "Warning: vault secret at %s/%s contains no auth fields for prefix %q — check that the prefix and environment are correct and populated.\n",
+			mount, path, prefix)
 	}
 
 	// AC3 (MCS-357): when the user supplied an explicit gateway value (via

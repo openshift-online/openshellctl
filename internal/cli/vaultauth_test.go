@@ -150,8 +150,14 @@ func TestApplyVaultAuthSource_FillsDefaultsFromPrefixedFields(t *testing.T) {
 	viper.Set("vault-field-prefix", "hypershell")
 
 	reader := &fakeVaultReader{data: map[string]any{
-		"hypershell-oidc-client-id":     "abc",
-		"hypershell-oidc-client-secret": "shh",
+		"hypershell": map[string]any{
+			"production": map[string]any{
+				"oidc": map[string]any{
+					"client-id":     "abc",
+					"client-secret": "shh",
+				},
+			},
+		},
 	}}
 	if err := applyVaultAuthSource(withFakeVaultReader(reader)); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -664,4 +670,93 @@ func setupLogoutGatewayTree(t *testing.T) {
 	}
 	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", xdg)
+}
+
+func TestApplyVaultAuthSource_FlatFallbackWarnsToStderr(t *testing.T) {
+	resetVaultTestState(t)
+	viper.Set("vault-kv-mount", "osd-sre")
+	viper.Set("vault-kv-path", "rosa-agent")
+	viper.Set("vault-field-prefix", "myapp")
+
+	reader := &fakeVaultReader{data: map[string]any{
+		"myapp-oidc-client-id":     "abc",
+		"myapp-oidc-client-secret": "shh",
+	}}
+
+	var runErr error
+	stderr := captureStderr(t, func() {
+		runErr = applyVaultAuthSource(withFakeVaultReader(reader))
+	})
+
+	if runErr != nil {
+		t.Fatalf("unexpected error: %v", runErr)
+	}
+	if !strings.Contains(stderr, "deprecated") {
+		t.Errorf("expected deprecation warning on stderr, got: %q", stderr)
+	}
+	if !strings.Contains(stderr, "flat keys") {
+		t.Errorf("expected 'flat keys' in warning, got: %q", stderr)
+	}
+}
+
+func TestApplyVaultAuthSource_NoFieldsFoundWarnsToStderr(t *testing.T) {
+	resetVaultTestState(t)
+	viper.Set("vault-kv-mount", "osd-sre")
+	viper.Set("vault-kv-path", "rosa-agent")
+	viper.Set("vault-field-prefix", "typo-prefix")
+
+	reader := &fakeVaultReader{data: map[string]any{
+		"hypershell": map[string]any{
+			"production": map[string]any{"gateway": "rosa"},
+		},
+	}}
+
+	var runErr error
+	stderr := captureStderr(t, func() {
+		runErr = applyVaultAuthSource(withFakeVaultReader(reader))
+	})
+
+	if runErr != nil {
+		t.Fatalf("unexpected error: %v", runErr)
+	}
+	if !strings.Contains(stderr, "no auth fields") {
+		t.Errorf("expected 'no auth fields' warning on stderr, got: %q", stderr)
+	}
+	if !strings.Contains(stderr, "correct and populated") {
+		t.Errorf("expected 'correct and populated' in warning, got: %q", stderr)
+	}
+	if !strings.Contains(stderr, "typo-prefix") {
+		t.Errorf("expected prefix name in warning, got: %q", stderr)
+	}
+}
+
+func TestApplyVaultAuthSource_NestedSuccessNoWarning(t *testing.T) {
+	resetVaultTestState(t)
+	viper.Set("vault-kv-mount", "osd-sre")
+	viper.Set("vault-kv-path", "rosa-agent")
+	viper.Set("vault-field-prefix", "hypershell")
+
+	reader := &fakeVaultReader{data: map[string]any{
+		"hypershell": map[string]any{
+			"production": map[string]any{
+				"gateway": "rosa",
+				"oidc": map[string]any{
+					"client-id":     "abc",
+					"client-secret": "shh",
+				},
+			},
+		},
+	}}
+
+	var runErr error
+	stderr := captureStderr(t, func() {
+		runErr = applyVaultAuthSource(withFakeVaultReader(reader))
+	})
+
+	if runErr != nil {
+		t.Fatalf("unexpected error: %v", runErr)
+	}
+	if strings.Contains(stderr, "Warning") {
+		t.Errorf("expected no warning when nested lookup succeeds, got: %q", stderr)
+	}
 }

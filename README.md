@@ -78,10 +78,16 @@ openshellctl --vault-kv-mount secret --vault-kv-path myapp --vault-field-prefix 
 > openshellctl sandbox create -f your-manifest.yaml -p NAME=... -p PROMPT="..." --no-keep
 > ```
 
-The secret at your `--vault-kv-path` supplies `<prefix>-gateway-endpoint`,
-`<prefix>-oidc-client-id`, `<prefix>-oidc-client-secret` and the rest, where
-`<prefix>` is whatever you pass to `--vault-field-prefix` (`myapp` in
-the example above, but your own mount, path and prefix can be anything);
+The secret at your `--vault-kv-path` uses a nested structure keyed by
+`--vault-field-prefix`: the prefix selects a top-level key and environment
+(e.g. `myapp` → `myapp.production`, `myapp-staging` → `myapp.staging`),
+with `gateway`, `gateway-endpoint` as direct fields and OIDC values under
+an `oidc` sub-map (`issuer`, `client-id`, `client-secret`, `audience`,
+`scopes`). Environment names must not contain dashes — the last dash in
+the prefix separates the top-level key from the environment name (e.g.
+`my-app-staging` splits into top-level key `my-app`, environment
+`staging`). Legacy flat keys (`<prefix>-oidc-client-id`, ...) are still
+read as a fallback but are deprecated;
 anything you set yourself via flag or `OPENSHELL_*` env var still wins. See
 ["4. Vault-sourced config"](#4-vault-sourced-config). `your-manifest.yaml`
 is any `kind: Sandbox` manifest of your own with `${NAME}`/`${PROMPT}`-style
@@ -382,7 +388,7 @@ These flags apply to every command:
 | `--write-token` | — | Write refreshed tokens to disk (Rust CLI schema) |
 | `--vault-kv-mount` | `OPENSHELL_VAULT_KV_MOUNT` | Vault KV v2 mount holding auth config (must be set together with `--vault-kv-path`) |
 | `--vault-kv-path` | `OPENSHELL_VAULT_KV_PATH` | Path within `--vault-kv-mount` holding auth config |
-| `--vault-field-prefix` | `OPENSHELL_VAULT_FIELD_PREFIX` | Prefix prepended to each field name read from the Vault secret |
+| `--vault-field-prefix` | `OPENSHELL_VAULT_FIELD_PREFIX` | Nested key path in the Vault secret, e.g. `hypershell` (→ `hypershell.production`) or `hypershell-staging` (→ `hypershell.staging`); environment names must not contain dashes — the last dash separates the top-level key from the environment; flat `<prefix>-<field>` keys are deprecated |
 | `--no-vault` | `OPENSHELL_NO_VAULT` | Disable the Vault auth source entirely for this invocation (flags, env, and persisted config) |
 
 ## Commands
